@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
@@ -79,13 +80,14 @@ class StartupSection extends StatelessWidget {
                 provider.update(provider.prefs.copyWith(closeToTray: v)),
           ),
         if (SpotifyLinkHandler.canSetDefault) const _SpotifyLinksTile(),
-        SettingsTile(
-          key: const ValueKey('settings-onboarding'),
-          title: l10n.settingsOnboarding,
-          subtitle: l10n.settingsOnboardingSubtitle,
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => unawaited(OnboardingScreen.open(context)),
-        ),
+        if (!TvMode.isActive)
+          SettingsTile(
+            key: const ValueKey('settings-onboarding'),
+            title: l10n.settingsOnboarding,
+            subtitle: l10n.settingsOnboardingSubtitle,
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => unawaited(OnboardingScreen.open(context)),
+          ),
       ],
     );
   }

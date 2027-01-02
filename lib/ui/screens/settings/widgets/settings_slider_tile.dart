@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../theme/flutify_tokens.dart';
 import '../../../tv/tv_markers.dart';
 
@@ -229,8 +230,84 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
     ),
   );
 
+  /// On a TV the whole row is the slider: left and right change it.
+  Widget _buildTv(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final range = widget.max - widget.min;
+    return TvAdjustable(
+      value: _current,
+      min: widget.min,
+      max: widget.max,
+      // No more than twenty presses from one end to the other
+      step: switch (widget.divisions) {
+        null => range / 20,
+        final n => range / n * (n / 20).ceil(),
+      },
+      onChanged: _onDrag,
+      onChangeEnd: _onEnd,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    widget.labelOf(_current),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+              ),
+              if (widget.subtitle != null)
+                Text(
+                  widget.subtitle!,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.4,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(Icons.chevron_left_rounded, color: colors.primary),
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: range <= 0 ? 0 : (_current - widget.min) / range,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: colors.primary),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (TvMode.isActive) return _buildTv(context);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
 

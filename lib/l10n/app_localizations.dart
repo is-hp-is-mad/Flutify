@@ -4349,6 +4349,168 @@ abstract class AppLocalizations {
   /// **'登录没有完成，可以再试一次'**
   String get loginDesktopNotFinished;
 
+  /// 电视主页按返回键后的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'再按一次返回键退出'**
+  String get tvBackAgain;
+
+  /// 电视：打开卡片对应的页面
+  ///
+  /// In zh, this message translates to:
+  /// **'打开'**
+  String get tvOpen;
+
+  /// 电视：更多操作的按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'更多'**
+  String get tvMore;
+
+  /// 电视：重新加载列表
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get tvRefresh;
+
+  /// 电视：已在音乐库里，再按会移除
+  ///
+  /// In zh, this message translates to:
+  /// **'已在音乐库'**
+  String get tvSaved;
+
+  /// 电视：取消关注艺人
+  ///
+  /// In zh, this message translates to:
+  /// **'取消关注'**
+  String get tvUnfollow;
+
+  /// 电视：随机播放整个列表
+  ///
+  /// In zh, this message translates to:
+  /// **'随机播放'**
+  String get tvShufflePlay;
+
+  /// 电视：把歌曲移出歌单
+  ///
+  /// In zh, this message translates to:
+  /// **'移出这个歌单'**
+  String get tvRemoveFromPlaylist;
+
+  /// 电视列表下方的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'按住确定键，可以收藏、加入队列等'**
+  String get tvHoldForMore;
+
+  /// 电视分享面板：二维码下方的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机相机扫一下，就能在手机上打开或转发'**
+  String get tvShareHint;
+
+  /// 电视歌曲菜单：下载这首歌
+  ///
+  /// In zh, this message translates to:
+  /// **'下载这首歌'**
+  String get tvDownloadSong;
+
+  /// 电视歌词选项：把歌词存成文件
+  ///
+  /// In zh, this message translates to:
+  /// **'下载歌词'**
+  String get tvDownloadLyrics;
+
+  /// 电视播放队列：移到最前
+  ///
+  /// In zh, this message translates to:
+  /// **'移到最前'**
+  String get tvMoveFirst;
+
+  /// 电视播放队列：上移一位
+  ///
+  /// In zh, this message translates to:
+  /// **'上移'**
+  String get tvMoveUp;
+
+  /// 电视播放队列：下移一位
+  ///
+  /// In zh, this message translates to:
+  /// **'下移'**
+  String get tvMoveDown;
+
+  /// 电视发现流：从预览改为播放整首歌
+  ///
+  /// In zh, this message translates to:
+  /// **'播放整首'**
+  String get tvPlayWhole;
+
+  /// 电视登录页：在电视上打开 Spotify 网页登录
+  ///
+  /// In zh, this message translates to:
+  /// **'在电视上登录网页版'**
+  String get tvLoginWebHere;
+
+  /// 电视登录页：在电视的浏览器里完成 Desktop 登录
+  ///
+  /// In zh, this message translates to:
+  /// **'在电视上登录 Desktop'**
+  String get tvLoginDesktopHere;
+
+  /// 电视扫码登录页：换一个新的码
+  ///
+  /// In zh, this message translates to:
+  /// **'换一个码'**
+  String get tvLoginNewCode;
+
+  /// 电视 Desktop 配对登录第 1 步
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机相机扫这个码，或在浏览器里打开 spotify.com/pair'**
+  String get tvPairStepScan;
+
+  /// 电视 Desktop 配对登录第 2 步
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 Spotify，确认配对码和这里一样'**
+  String get tvPairStepConfirm;
+
+  /// 电视 Desktop 配对登录的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'手机上不用装 Flutify。确认之后电视会自己登录。'**
+  String get tvPairNote;
+
+  /// 电视：代替省电模式的设置
+  ///
+  /// In zh, this message translates to:
+  /// **'低性能模式'**
+  String get tvLowPerformance;
+
+  /// 电视：低性能模式的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'关掉动画、动态封面和逐字歌词，图片也小一点，遥控器按起来更跟手'**
+  String get tvLowPerformanceSubtitle;
+
+  /// 电视：低性能模式自动判断，当前判断为需要打开
+  ///
+  /// In zh, this message translates to:
+  /// **'自动（现在开着）'**
+  String get tvLowPerformanceAutoOn;
+
+  /// 电视：低性能模式自动判断，当前判断为不需要
+  ///
+  /// In zh, this message translates to:
+  /// **'自动（现在关着）'**
+  String get tvLowPerformanceAutoOff;
+
+  /// 电视：一直打开低性能模式
+  ///
+  /// In zh, this message translates to:
+  /// **'打开'**
+  String get tvLowPerformanceOn;
+
   /// No description provided for @tvLoginTitle.
   ///
   /// In zh, this message translates to:

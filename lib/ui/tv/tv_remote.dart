@@ -12,6 +12,7 @@ import '../../core/platform/tv_mode.dart';
 import '../../core/utils/orientation_policy.dart';
 import 'tv_geometry.dart';
 import 'tv_markers.dart';
+import 'tv_screen.dart';
 import 'tv_targets.dart';
 
 /// The keys for playback on a remote control. They work on every page.
@@ -163,6 +164,11 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
     if (direction == null && !ok) return KeyEventResult.ignored;
     // A real keyboard: Enter ends typing
     if (ok && key != LogicalKeyboardKey.select && _typing) {
+      return KeyEventResult.ignored;
+    }
+    // Pages made for a TV have their own way of moving around
+    if (TvScreen.front case final page?) {
+      if (!page.hasFocus && !_typing) page.settle();
       return KeyEventResult.ignored;
     }
     final wasHidden = _hidden;
@@ -506,6 +512,10 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
     _following = false;
     if (!mounted || !_active) return;
     _follow();
+    if (TvScreen.front != null) {
+      _standBack();
+      return;
+    }
     final place = _current;
     final rect = place == null || _hidden ? null : place.rect;
     if (rect != null && _missingSince == null) {
@@ -524,7 +534,7 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
   void _settleSoon(Duration after) {
     if (_settleTimer?.isActive ?? false) return;
     _settleTimer = Timer(after, () {
-      if (!mounted || !_active || _hidden) return;
+      if (!mounted || !_active || _hidden || TvScreen.front != null) return;
       if (_scrolling || _pressed != null) return;
       final targets = _find();
       if (targets == null) return;
@@ -548,6 +558,18 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
       }
       _settle(targets, patient: true);
     });
+  }
+
+  /// A page that needs no frame is in front. What the frame was on before is
+  /// kept, for when that page closes.
+  void _standBack() {
+    if (_frame.value == null && _missingSince != null) return;
+    _leavePointer();
+    _finishAdjusting();
+    _release(cancel: true);
+    _frame.value = null;
+    _missingSince = DateTime.now();
+    _current?.opened = true;
   }
 
   DateTime? _missingSince;

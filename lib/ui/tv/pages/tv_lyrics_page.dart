@@ -10,7 +10,6 @@ import '../../../l10n/l10n.dart';
 import '../../../models/app_preferences.dart';
 import '../../../models/lyrics.dart';
 import '../../../models/lyrics_query.dart';
-import '../../../models/lyrics_source.dart';
 import '../../../models/track.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';

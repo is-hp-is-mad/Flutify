@@ -2,8 +2,10 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
+import 'settings_section.dart';
 import 'settings_segmented.dart';
 import 'settings_slider_tile.dart';
 
@@ -44,6 +46,25 @@ class FrameRateTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    if (TvMode.isActive) {
+      return SettingsTile(
+        title: l10n.settingsFrameRate,
+        subtitle: l10n.settingsFrameRateSubtitle,
+        below: SettingsSegmented<int>(
+          values: [
+            0,
+            60,
+            30,
+            if (!const [0, 60, 30].contains(value)) value,
+          ],
+          selected: value,
+          labelOf: (v) => v == 0
+              ? l10n.settingsFrameRateFollow
+              : l10n.settingsFrameRateValue(v),
+          onChanged: onChanged,
+        ),
+      );
+    }
     final selected = value == 0 || presets.contains(value) ? value : _custom;
     // When matching the display, the slider rests at the display refresh rate
     // to show the "actual current frame rate"

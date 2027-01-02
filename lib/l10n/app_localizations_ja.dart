@@ -2348,6 +2348,89 @@ class AppLocalizationsJa extends AppLocalizations {
   String get loginDesktopNotFinished => 'ログインが完了しませんでした。もう一度お試しください';
 
   @override
+  String get tvBackAgain => 'もう一度「戻る」を押すと終了します';
+
+  @override
+  String get tvOpen => '開く';
+
+  @override
+  String get tvMore => 'その他';
+
+  @override
+  String get tvRefresh => '更新';
+
+  @override
+  String get tvSaved => 'ライブラリに追加済み';
+
+  @override
+  String get tvUnfollow => 'フォロー解除';
+
+  @override
+  String get tvShufflePlay => 'シャッフル再生';
+
+  @override
+  String get tvRemoveFromPlaylist => 'このプレイリストから削除';
+
+  @override
+  String get tvHoldForMore => '曲の上で決定ボタンを長押しすると、ほかの操作ができます';
+
+  @override
+  String get tvShareHint => 'スマホのカメラで読み取ると、スマホで開いたり共有したりできます';
+
+  @override
+  String get tvDownloadSong => 'この曲をダウンロード';
+
+  @override
+  String get tvDownloadLyrics => '歌詞をダウンロード';
+
+  @override
+  String get tvMoveFirst => '先頭へ移動';
+
+  @override
+  String get tvMoveUp => '上へ移動';
+
+  @override
+  String get tvMoveDown => '下へ移動';
+
+  @override
+  String get tvPlayWhole => 'フルで再生';
+
+  @override
+  String get tvLoginWebHere => 'このテレビでウェブログイン';
+
+  @override
+  String get tvLoginDesktopHere => 'このテレビで Desktop ログイン';
+
+  @override
+  String get tvLoginNewCode => '新しいコード';
+
+  @override
+  String get tvPairStepScan =>
+      'スマホのカメラでこのコードを読み取るか、ブラウザで spotify.com/pair を開きます';
+
+  @override
+  String get tvPairStepConfirm => 'Spotify にログインし、コードが同じことを確認します';
+
+  @override
+  String get tvPairNote => 'スマホに Flutify は不要です。確認するとテレビが自動でログインします。';
+
+  @override
+  String get tvLowPerformance => '低パフォーマンスモード';
+
+  @override
+  String get tvLowPerformanceSubtitle =>
+      'アニメーション、動くカバー、単語ごとの歌詞をオフにし、画像を小さくして、リモコン操作への反応を速くします';
+
+  @override
+  String get tvLowPerformanceAutoOn => '自動（オン）';
+
+  @override
+  String get tvLowPerformanceAutoOff => '自動（オフ）';
+
+  @override
+  String get tvLowPerformanceOn => 'オン';
+
+  @override
   String get tvLoginTitle => 'スマホでログイン';
 
   @override

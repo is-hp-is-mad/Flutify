@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/playback_state.dart' show SpotifyRepeatMode;
 import '../../../../providers/auth_provider.dart';
@@ -137,14 +138,15 @@ class PlaybackSection extends StatelessWidget {
           onChanged: (v) =>
               preferences.update(preferences.prefs.copyWith(canvasEnabled: v)),
         ),
-        SettingsSwitchTile(
-          title: l10n.settingsAppleMusicArtist,
-          subtitle: l10n.settingsAppleMusicArtistSubtitle,
-          value: appleMusicArtistMedia,
-          onChanged: (v) => preferences.update(
-            preferences.prefs.copyWith(appleMusicArtistMedia: v),
+        if (!TvMode.isActive)
+          SettingsSwitchTile(
+            title: l10n.settingsAppleMusicArtist,
+            subtitle: l10n.settingsAppleMusicArtistSubtitle,
+            value: appleMusicArtistMedia,
+            onChanged: (v) => preferences.update(
+              preferences.prefs.copyWith(appleMusicArtistMedia: v),
+            ),
           ),
-        ),
         const DefaultRepeatTile(),
         SettingsSwitchTile(
           title: l10n.settingsAutoplay,

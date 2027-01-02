@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/platform/tv_mode.dart';
 import '../../../l10n/l10n.dart';
 import 'sections/about_section.dart';
 import 'sections/accent_section.dart';
@@ -85,7 +86,7 @@ enum SettingsCategory {
       appearance => [
         l10n.settingsAppearanceSection,
         l10n.settingsAccentSection,
-        l10n.settingsGlassSection,
+        if (!TvMode.isActive) l10n.settingsGlassSection,
         l10n.settingsTextShapeSection,
         l10n.settingsMotionSection,
         l10n.settingsLanguageSection,
@@ -103,7 +104,7 @@ enum SettingsCategory {
         if (PlatformFeaturesSection.available(context))
           l10n.settingsPlatformSection,
         if (ShortcutsSection.available(context)) l10n.settingsShortcuts,
-        l10n.settingsOnboarding,
+        if (!TvMode.isActive) l10n.settingsOnboarding,
       ],
       about => [l10n.updatesTitle, l10n.settingsAboutSection],
     };

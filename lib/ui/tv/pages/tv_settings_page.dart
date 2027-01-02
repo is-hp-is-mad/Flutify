@@ -31,7 +31,7 @@ class TvSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     const categories = SettingsCategory.values;
     final account = context.select<AuthProvider, String>(
-      (a) => a.isSignedIn ? a.profile?.displayName ?? '' : '',
+      (a) => a.isSignedIn ? a.displayName : '',
     );
     return TvScreen(
       child: Row(

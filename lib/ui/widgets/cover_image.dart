@@ -77,8 +77,7 @@ class CoverImage extends StatelessWidget {
     // at transparent while the old image is removed immediately, leaving only
     // the dark placeholder after a track change. Show the new image directly
     // while paused.
-    final fadeIn =
-        TickerMode.valuesOf(context).enabled && !TvPerformance.isLow
+    final fadeIn = TickerMode.valuesOf(context).enabled && !TvPerformance.isLow
         ? const Duration(milliseconds: 150)
         : Duration.zero;
 
@@ -90,9 +89,9 @@ class CoverImage extends StatelessWidget {
     final effectiveQuality = TvPerformance.isLow
         ? FilterQuality.low
         : filterQuality ??
-        ((logicalWidth == null || logicalWidth >= 160)
-            ? FilterQuality.high
-            : FilterQuality.medium);
+              ((logicalWidth == null || logicalWidth >= 160)
+                  ? FilterQuality.high
+                  : FilterQuality.medium);
 
     return CachedNetworkImage(
       imageUrl: url,

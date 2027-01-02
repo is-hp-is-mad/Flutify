@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/platform_features.dart';
 import '../../../../providers/preferences_provider.dart';
@@ -20,7 +21,7 @@ class PlatformFeaturesSection extends StatelessWidget {
   const PlatformFeaturesSection({super.key});
 
   static bool available(BuildContext context) =>
-      !(_services(context)?.isEmpty ?? true);
+      !TvMode.isActive && !(_services(context)?.isEmpty ?? true);
 
   static PlatformFeatureServices? _services(BuildContext context) {
     try {
@@ -33,7 +34,9 @@ class PlatformFeaturesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = _services(context);
-    if (services == null || services.isEmpty) return const SizedBox.shrink();
+    if (services == null || services.isEmpty || TvMode.isActive) {
+      return const SizedBox.shrink();
+    }
     final l10n = context.l10n;
     final features = context.select<PreferencesProvider, PlatformFeatures>(
       (p) => p.prefs.platformFeatures,

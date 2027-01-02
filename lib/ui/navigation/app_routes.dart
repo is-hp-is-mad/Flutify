@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../core/platform/tv_mode.dart';
 import '../../models/album.dart';
 import '../../models/artist.dart';
 import '../../models/category.dart';
@@ -20,6 +21,12 @@ import '../screens/watchfeed/desktop/desktop_watch_feed.dart';
 import '../screens/watchfeed/watch_feed_screen.dart';
 import '../shell/desktop/desktop_window.dart';
 import '../shell/shell_breakpoints.dart';
+import '../tv/pages/tv_album_page.dart';
+import '../tv/pages/tv_artist_page.dart';
+import '../tv/pages/tv_grid_pages.dart';
+import '../tv/pages/tv_playlist_page.dart';
+import '../tv/pages/tv_song_pages.dart';
+import '../tv/pages/tv_watch_feed_page.dart';
 
 /// Navigation entry points for detail pages.
 ///
@@ -45,8 +52,10 @@ class AppRoutes {
   static VoidCallback? navigateBack;
   static VoidCallback? navigateForward;
 
-  static void openDownloads(BuildContext context) =>
-      _push(context, const DownloadedSongsScreen());
+  static void openDownloads(BuildContext context) => _push(
+    context,
+    TvMode.isActive ? const TvDownloadsPage() : const DownloadedSongsScreen(),
+  );
 
   /// Playlist page; when [radioSeedName] is non-empty this is a radio
   /// playlist (track radio or artist radio), and playing from it shows
@@ -57,7 +66,12 @@ class AppRoutes {
     String? radioSeedName,
   }) => _push(
     context,
-    PlaylistDetailScreen(playlist: playlist, radioSeedName: radioSeedName),
+    TvMode.isActive
+        ? TvPlaylistPage(playlist: playlist, radioSeedName: radioSeedName)
+        : PlaylistDetailScreen(
+            playlist: playlist,
+            radioSeedName: radioSeedName,
+          ),
   );
 
   /// Album page; when [focusTrack] is non-empty, scrolls to that track on
@@ -66,15 +80,29 @@ class AppRoutes {
     BuildContext context,
     SpotifyAlbum album, {
     SpotifyTrack? focusTrack,
-  }) => _push(context, AlbumDetailScreen(album: album, focusTrack: focusTrack));
+  }) => _push(
+    context,
+    TvMode.isActive
+        ? TvAlbumPage(album: album, focusTrack: focusTrack)
+        : AlbumDetailScreen(album: album, focusTrack: focusTrack),
+  );
 
-  static void openArtist(BuildContext context, SpotifyArtist artist) =>
-      _push(context, ArtistDetailScreen(artist: artist));
+  static void openArtist(BuildContext context, SpotifyArtist artist) => _push(
+    context,
+    TvMode.isActive
+        ? TvArtistPage(artist: artist)
+        : ArtistDetailScreen(artist: artist),
+  );
 
   static void openArtistAlbums(BuildContext context, SpotifyArtist artist) =>
       _push(
         context,
-        ArtistCatalogScreen(artist: artist, kind: ArtistCatalogKind.albums),
+        TvMode.isActive
+            ? TvArtistAlbumsPage(artist: artist)
+            : ArtistCatalogScreen(
+                artist: artist,
+                kind: ArtistCatalogKind.albums,
+              ),
       );
 
   static void openArtistSongs(
@@ -83,11 +111,13 @@ class AppRoutes {
     List<SpotifyTrack> initialTracks = const [],
   }) => _push(
     context,
-    ArtistCatalogScreen(
-      artist: artist,
-      kind: ArtistCatalogKind.songs,
-      initialTracks: initialTracks,
-    ),
+    TvMode.isActive
+        ? TvArtistSongsPage(artist: artist, initialTracks: initialTracks)
+        : ArtistCatalogScreen(
+            artist: artist,
+            kind: ArtistCatalogKind.songs,
+            initialTracks: initialTracks,
+          ),
   );
 
   /// Official vertical-swipe discovery feed; [feedUri] is
@@ -105,6 +135,17 @@ class AppRoutes {
     String title = '',
     WatchFeedEntityPage? initialPage,
   }) {
+    if (TvMode.isActive) {
+      _push(
+        context,
+        TvWatchFeedPage(
+          feedUri: feedUri,
+          title: title,
+          initialPage: initialPage,
+        ),
+      );
+      return;
+    }
     if (ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       DesktopWatchFeed.open(
         context,
@@ -126,25 +167,42 @@ class AppRoutes {
     String initialCover = '',
   }) => _push(
     context,
-    PodcastDetailScreen(
-      showId: showUri.startsWith('spotify:show:')
-          ? showUri.substring(13)
-          : showUri,
-      initialTitle: initialTitle,
-      initialCover: initialCover,
-    ),
+    TvMode.isActive
+        ? TvPodcastPage(
+            showId: _showId(showUri),
+            initialTitle: initialTitle,
+            initialCover: initialCover,
+          )
+        : PodcastDetailScreen(
+            showId: _showId(showUri),
+            initialTitle: initialTitle,
+            initialCover: initialCover,
+          ),
   );
+
+  static String _showId(String uri) =>
+      uri.startsWith('spotify:show:') ? uri.substring(13) : uri;
 
   /// "Show all" for a home section.
   static void openHomeSection(
     BuildContext context,
     HomeSection section, {
     String facet = '',
-  }) => _push(context, HomeSectionScreen(section: section, facet: facet));
+  }) => _push(
+    context,
+    TvMode.isActive
+        ? TvHomeSectionPage(section: section, facet: facet)
+        : HomeSectionScreen(section: section, facet: facet),
+  );
 
   /// Category page (browsePage).
   static void openCategory(BuildContext context, SpotifyCategory category) =>
-      _push(context, CategoryScreen(category: category));
+      _push(
+        context,
+        TvMode.isActive
+            ? TvCategoryPage(category: category)
+            : CategoryScreen(category: category),
+      );
 
   static bool _isPlayerOverlay(Route<dynamic> route) =>
       !route.isFirst &&

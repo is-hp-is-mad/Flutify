@@ -7,6 +7,7 @@ import '../../../l10n/l10n.dart';
 import '../../../models/album.dart';
 import '../../../models/artist.dart';
 import '../../../models/playback_context.dart';
+import '../../../models/image.dart';
 import '../../../models/share_target.dart';
 import '../../../models/track.dart';
 import '../../../models/watch_feed.dart';
@@ -153,7 +154,7 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
             : TvMessage(
                 icon: Icons.smart_display_outlined,
                 title: _failed
-                    ? l10n.commonLoadFailed
+                    ? l10n.detailLoadFailed
                     : l10n.searchFilterEmptyTitle,
                 buttons: [
                   TvButton(

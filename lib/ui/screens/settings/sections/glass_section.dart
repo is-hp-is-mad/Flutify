@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
@@ -28,6 +29,8 @@ class _GlassSectionState extends State<GlassSection> {
 
   @override
   Widget build(BuildContext context) {
+    // The interface of a TV has no glass
+    if (TvMode.isActive) return const SizedBox.shrink();
     final provider = context.read<AppearanceProvider>();
     final settings = context.select<AppearanceProvider, AppearanceSettings>(
       (p) => p.settings,

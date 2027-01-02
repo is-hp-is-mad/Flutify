@@ -2319,6 +2319,87 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginDesktopNotFinished => '登录没有完成，可以再试一次';
 
   @override
+  String get tvBackAgain => '再按一次返回键退出';
+
+  @override
+  String get tvOpen => '打开';
+
+  @override
+  String get tvMore => '更多';
+
+  @override
+  String get tvRefresh => '刷新';
+
+  @override
+  String get tvSaved => '已在音乐库';
+
+  @override
+  String get tvUnfollow => '取消关注';
+
+  @override
+  String get tvShufflePlay => '随机播放';
+
+  @override
+  String get tvRemoveFromPlaylist => '移出这个歌单';
+
+  @override
+  String get tvHoldForMore => '按住确定键，可以收藏、加入队列等';
+
+  @override
+  String get tvShareHint => '用手机相机扫一下，就能在手机上打开或转发';
+
+  @override
+  String get tvDownloadSong => '下载这首歌';
+
+  @override
+  String get tvDownloadLyrics => '下载歌词';
+
+  @override
+  String get tvMoveFirst => '移到最前';
+
+  @override
+  String get tvMoveUp => '上移';
+
+  @override
+  String get tvMoveDown => '下移';
+
+  @override
+  String get tvPlayWhole => '播放整首';
+
+  @override
+  String get tvLoginWebHere => '在电视上登录网页版';
+
+  @override
+  String get tvLoginDesktopHere => '在电视上登录 Desktop';
+
+  @override
+  String get tvLoginNewCode => '换一个码';
+
+  @override
+  String get tvPairStepScan => '用手机相机扫这个码，或在浏览器里打开 spotify.com/pair';
+
+  @override
+  String get tvPairStepConfirm => '登录 Spotify，确认配对码和这里一样';
+
+  @override
+  String get tvPairNote => '手机上不用装 Flutify。确认之后电视会自己登录。';
+
+  @override
+  String get tvLowPerformance => '低性能模式';
+
+  @override
+  String get tvLowPerformanceSubtitle => '关掉动画、动态封面和逐字歌词，图片也小一点，遥控器按起来更跟手';
+
+  @override
+  String get tvLowPerformanceAutoOn => '自动（现在开着）';
+
+  @override
+  String get tvLowPerformanceAutoOff => '自动（现在关着）';
+
+  @override
+  String get tvLowPerformanceOn => '打开';
+
+  @override
   String get tvLoginTitle => '用手机登录';
 
   @override
@@ -6072,6 +6153,87 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get loginDesktopNotFinished => '登入沒有完成，可以再試一次';
+
+  @override
+  String get tvBackAgain => '再按一次返回鍵退出';
+
+  @override
+  String get tvOpen => '開啟';
+
+  @override
+  String get tvMore => '更多';
+
+  @override
+  String get tvRefresh => '重新整理';
+
+  @override
+  String get tvSaved => '已在音樂庫';
+
+  @override
+  String get tvUnfollow => '取消追蹤';
+
+  @override
+  String get tvShufflePlay => '隨機播放';
+
+  @override
+  String get tvRemoveFromPlaylist => '從這個播放清單移除';
+
+  @override
+  String get tvHoldForMore => '按住確定鍵，可以收藏、加入佇列等';
+
+  @override
+  String get tvShareHint => '用手機相機掃一下，就能在手機上開啟或轉傳';
+
+  @override
+  String get tvDownloadSong => '下載這首歌';
+
+  @override
+  String get tvDownloadLyrics => '下載歌詞';
+
+  @override
+  String get tvMoveFirst => '移到最前';
+
+  @override
+  String get tvMoveUp => '上移';
+
+  @override
+  String get tvMoveDown => '下移';
+
+  @override
+  String get tvPlayWhole => '播放整首';
+
+  @override
+  String get tvLoginWebHere => '在電視上登入網頁版';
+
+  @override
+  String get tvLoginDesktopHere => '在電視上登入 Desktop';
+
+  @override
+  String get tvLoginNewCode => '換一個碼';
+
+  @override
+  String get tvPairStepScan => '用手機相機掃這個碼，或在瀏覽器裡開啟 spotify.com/pair';
+
+  @override
+  String get tvPairStepConfirm => '登入 Spotify，確認配對碼和這裡一樣';
+
+  @override
+  String get tvPairNote => '手機上不用裝 Flutify。確認之後電視會自己登入。';
+
+  @override
+  String get tvLowPerformance => '低效能模式';
+
+  @override
+  String get tvLowPerformanceSubtitle => '關掉動畫、動態封面和逐字歌詞，圖片也小一點，遙控器按起來更順';
+
+  @override
+  String get tvLowPerformanceAutoOn => '自動（現在開啟）';
+
+  @override
+  String get tvLowPerformanceAutoOff => '自動（現在關閉）';
+
+  @override
+  String get tvLowPerformanceOn => '開啟';
 
   @override
   String get tvLoginTitle => '用手機登入';

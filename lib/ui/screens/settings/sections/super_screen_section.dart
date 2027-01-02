@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../services/super_screen/super_screen_controls.dart';
 import '../../../widgets/app_button.dart';
@@ -53,7 +54,7 @@ class SuperScreenSection extends StatelessWidget {
             ),
           ],
         ),
-        const SuperScreenDisplayList(),
+        if (!TvMode.isActive) const SuperScreenDisplayList(),
       ],
     );
   }

@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/utils/qr_code.dart';
 import '../../../l10n/l10n.dart';
 import '../../../services/tv_sign_in/tv_sign_in_host.dart';
-import '../../widgets/app_button.dart';
-import '../../widgets/flutify_progress.dart';
+import '../../tv/pages/tv_login_page.dart';
 import 'sp_dc_sign_in.dart';
 
 /// Signs in a TV with the phone: shows a QR code, and waits for Flutify on the
@@ -98,7 +97,10 @@ class _TvPhoneLoginScreenState extends State<TvPhoneLoginScreen> {
   }
 
   void _retry() {
+    unawaited(_host?.close());
     setState(() {
+      _host = null;
+      _qr = null;
       _busy = true;
       _error = null;
     });
@@ -108,134 +110,20 @@ class _TvPhoneLoginScreenState extends State<TvPhoneLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final host = _host;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.tvLoginTitle),
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
-          tooltip: l10n.commonClose,
-          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
-            child: _busy || host == null
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_busy) const FlutifyLoadingIndicator(),
-                      if (_error case final error?) ...[
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 480),
-                          child: Text(
-                            error,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        AppButton.filled(
-                          onPressed: _retry,
-                          child: Text(l10n.commonRetry),
-                        ),
-                      ],
-                    ],
-                  )
-                : Wrap(
-                    spacing: 48,
-                    runSpacing: 24,
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (_qr case final qr?)
-                        // Black on white in every theme, or cameras miss it
-                        Container(
-                          width: 264,
-                          height: 264,
-                          padding: const EdgeInsets.all(22),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: CustomPaint(painter: _QrPainter(qr)),
-                        ),
-                      SizedBox(
-                        width: 400,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final (i, step) in [
-                              l10n.tvLoginStepScan,
-                              l10n.tvLoginStepOpen,
-                              l10n.tvLoginStepConfirm,
-                            ].indexed)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Text(
-                                  '${i + 1}. $step',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(height: 4),
-                            Text(
-                              host.link.cipher.code,
-                              key: const ValueKey('tv-login-code'),
-                              style: theme.textTheme.displayMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 8,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              l10n.tvLoginNeeds,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
+    return TvQrSignIn(
+      title: l10n.tvLoginTitle,
+      busy: _busy,
+      qr: _qr,
+      steps: [
+        l10n.tvLoginStepScan,
+        l10n.tvLoginStepOpen,
+        l10n.tvLoginStepConfirm,
+      ],
+      code: _host?.link.cipher.code ?? '',
+      codeKey: const ValueKey('tv-login-code'),
+      note: l10n.tvLoginNeeds,
+      error: _error,
+      onRetry: _retry,
     );
   }
-}
-
-class _QrPainter extends CustomPainter {
-  final QrCode code;
-
-  const _QrPainter(this.code);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Without anti-aliasing there are no lines between the modules
-    final paint = Paint()
-      ..color = Colors.black
-      ..isAntiAlias = false;
-    final module = size.width / code.size;
-    for (var row = 0; row < code.size; row++) {
-      for (var column = 0; column < code.size; column++) {
-        if (!code.isDark(row, column)) continue;
-        canvas.drawRect(
-          Rect.fromLTWH(column * module, row * module, module, module),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_QrPainter old) => !identical(old.code, code);
 }

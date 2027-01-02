@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/platform/flutify_platform.dart';
+import '../../core/platform/tv_mode.dart';
 import '../../core/render/ui_scale.dart';
 import '../../l10n/l10n.dart';
 import '../../models/album.dart';
@@ -43,6 +44,8 @@ import '../shell/ohos/ohos_cover_screen.dart';
 import '../shell/shell_breakpoints.dart';
 import '../shell/shell_chrome.dart';
 import '../shell/shell_layout_controller.dart';
+import '../tv/pages/tv_settings_page.dart';
+import '../tv/pages/tv_shell.dart';
 import '../widgets/connect/playback_shortcuts.dart';
 import '../widgets/freeze_when_covered.dart';
 import '../widgets/keyboard_shortcuts.dart';
@@ -129,6 +132,7 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _currentIndex = _startIndex();
+    TvMode.active.addListener(_onTv);
     AppRoutes.contentNavigator = _contentNavigator;
     AppRoutes.navigateBack = _navigateBack;
     AppRoutes.navigateForward = _navigateForward;
@@ -170,6 +174,8 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  void _onTv() => setState(() {});
+
   late final MacMenuActions _menuActions;
   PlayPlayDesktopAuthService? _desktopAuth;
 
@@ -184,8 +190,10 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  NavigatorState? _contentNavigator() =>
-      _navigatorKeys[_currentIndex].currentState;
+  /// On a TV every page covers the whole screen.
+  NavigatorState? _contentNavigator() => TvMode.isActive
+      ? Navigator.of(context, rootNavigator: true)
+      : _navigatorKeys[_currentIndex].currentState;
 
   void _onExternalLink(String link) {
     if (!mounted) return;
@@ -267,6 +275,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    TvMode.active.removeListener(_onTv);
     _desktopAuth?.lostGrant.removeListener(_showWebFallback);
     SpotifyLinkHandler.detach(_onExternalLink);
     // A new main UI may be built before the old one goes away (e.g. signing
@@ -303,6 +312,10 @@ class _MainShellState extends State<MainShell> {
   /// - Mobile layout: pushed full-screen on the root Navigator (iOS
   ///   "Settings" style, covering the bottom navigation).
   void _openSettings() {
+    if (TvMode.isActive) {
+      unawaited(TvSettingsPage.open(context));
+      return;
+    }
     if (!ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       Navigator.of(
         context,
@@ -525,6 +538,9 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildLayout(BuildContext context) {
+    if (TvMode.isActive) {
+      return TvShell(index: _currentIndex, onSelected: _setIndex);
+    }
     // Rebuild right after rebinding keys: the binding table is generated in
     // build
     final prefs = context.select<PreferencesProvider?, AppPreferences?>(

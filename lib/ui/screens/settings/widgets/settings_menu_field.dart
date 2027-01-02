@@ -6,6 +6,14 @@ import '../../../widgets/menu/immersive_menu.dart';
 import '../../../widgets/menu/menu_line.dart';
 import '../../../widgets/native_glass.dart';
 
+/// A control with a few values to choose from. On a TV the row it is in opens
+/// them as a list (see `SettingsTile`).
+abstract interface class SettingsChoice {
+  List<String> get choices;
+  int get chosen;
+  ValueChanged<int>? get onChosen;
+}
+
 /// An option of [SettingsMenuField].
 @immutable
 class SettingsMenuOption<T> {
@@ -39,7 +47,7 @@ class SettingsMenuOption<T> {
 /// (text-field look, menu width and position don't follow the trigger, no
 /// selected-state container), which looks inconsistent with the other settings.
 /// The whole control is disabled when [onChanged] is null.
-class SettingsMenuField<T> extends StatefulWidget {
+class SettingsMenuField<T> extends StatefulWidget implements SettingsChoice {
   final T value;
   final List<SettingsMenuOption<T>> options;
   final ValueChanged<T>? onChanged;
@@ -68,6 +76,16 @@ class SettingsMenuField<T> extends StatefulWidget {
     this.iconWidget,
     this.buttonKey,
   });
+
+  @override
+  List<String> get choices => [for (final option in options) option.label];
+
+  @override
+  int get chosen => options.indexWhere((option) => option.value == value);
+
+  @override
+  ValueChanged<int>? get onChosen =>
+      onChanged == null ? null : (i) => onChanged!(options[i].value);
 
   @override
   State<SettingsMenuField<T>> createState() => _SettingsMenuFieldState<T>();

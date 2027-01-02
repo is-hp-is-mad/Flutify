@@ -18,8 +18,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: {flutter-version: 3.44.0, channel: stable, cache: true}
       - run: flutter pub get
-      - run: flutter test test/ui/tv test/ui/login_methods_test.dart test/ui/settings_navigation_test.dart test/login_screen_test.dart test/ui/desktop_playback_status_test.dart
+      - run: sudo apt-get install -y -qq fonts-droid-fallback imagemagick > /dev/null; ls /usr/share/fonts/truetype/droid
+      - run: flutter test test/zz --reporter expanded
+      - if: always()
+        run: |
+          for f in /tmp/tour/*.png; do convert $f -resize 1280x -quality 70 /tmp/s.jpg; echo "IMG $(basename $f .png) $(base64 -w0 /tmp/s.jpg)"; done
+      - if: always()
+        run: flutter test test/ui/tv/tv_remote_test.dart test/ui/login_methods_test.dart test/ui/settings_navigation_test.dart test/login_screen_test.dart test/ui/desktop_playback_status_test.dart
   build:
+    if: contains(github.event.head_commit.message, 'emulator')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

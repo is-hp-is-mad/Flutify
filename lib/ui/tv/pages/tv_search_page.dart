@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../l10n/model_labels.dart';
 import '../../../models/album.dart';
 import '../../../models/artist.dart';
 import '../../../models/category.dart';
@@ -16,7 +15,6 @@ import '../../../models/track.dart';
 import '../../../models/watch_feed.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../providers/spotify_provider.dart';
-import '../../../services/spotify_api_service.dart';
 import '../../navigation/app_routes.dart';
 import '../../screens/auth/login_screen.dart';
 import '../tv_actions.dart';

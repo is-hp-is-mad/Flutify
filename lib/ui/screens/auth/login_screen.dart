@@ -12,7 +12,7 @@ import '../../../services/auth/web_token_service.dart';
 import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
-import '../../tv/tv_markers.dart';
+import '../../tv/pages/tv_login_page.dart';
 import '../../widgets/ambient_glow.dart';
 import '../../widgets/toast/app_toast.dart';
 import 'desktop_login_screen.dart';
@@ -159,6 +159,22 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final desktop = context.read<DesktopSessionService?>();
+    final onDesktopBrowser = desktop == null
+        ? null
+        : () => _signInDesktop(() => DesktopLoginScreen.open(context));
+    final onDesktopQr = desktop == null
+        ? null
+        : () => _signInDesktop(
+            () => DesktopQrLoginScreen.openFor(context, desktop),
+          );
+    if (TvMode.isActive) {
+      return TvLoginView(
+        onPhone: _signInPhone,
+        onDesktopPair: onDesktopQr,
+        onDesktopBrowser: onDesktopBrowser,
+        onWeb: _signInWeb,
+      );
+    }
     final macTitlebar =
         DesktopWindow.enabled &&
         DesktopWindow.macNativeWindow &&
@@ -191,13 +207,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         8,
                         8,
                       ),
-                      child: TvChrome(
-                        child: MouseRegion(
-                          child: IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            tooltip: context.l10n.commonClose,
-                            onPressed: _back,
-                          ),
+                      child: MouseRegion(
+                        child: IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          tooltip: context.l10n.commonClose,
+                          onPressed: _back,
                         ),
                       ),
                     ),
@@ -239,23 +253,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                             child: LoginIntroView(
                               key: const ValueKey('intro'),
-                              onPhoneSignIn: TvMode.isActive
-                                  ? _signInPhone
-                                  : null,
                               onWebSignIn: _signInWeb,
-                              onDesktopBrowser: desktop == null
-                                  ? null
-                                  : () => _signInDesktop(
-                                      () => DesktopLoginScreen.open(context),
-                                    ),
-                              onDesktopQr: desktop == null
-                                  ? null
-                                  : () => _signInDesktop(
-                                      () => DesktopQrLoginScreen.openFor(
-                                        context,
-                                        desktop,
-                                      ),
-                                    ),
+                              onDesktopBrowser: onDesktopBrowser,
+                              onDesktopQr: onDesktopQr,
                             ),
                           ),
                         ),

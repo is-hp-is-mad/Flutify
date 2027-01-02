@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
@@ -63,7 +64,7 @@ class LyricsSection extends StatelessWidget {
             onChanged: (v) =>
                 provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
           ),
-          if (prefs.lyricsKaraoke)
+          if (prefs.lyricsKaraoke && !TvMode.isActive)
             LyricsParticlesTile(
               selected: prefs.lyricsParticles,
               onChanged: (v) =>
@@ -131,27 +132,30 @@ class LyricsSection extends StatelessWidget {
                 provider.update(provider.prefs.copyWith(lyricsAlign: v)),
           ),
         ),
-        SettingsSliderTile(
-          title: l10n.settingsLyricsFocusPosition,
-          subtitle: l10n.settingsLyricsFocusPositionSubtitle,
-          value: prefs.lyricsFocusPosition,
-          min: AppPreferences.minLyricsFocusPosition,
-          max: AppPreferences.maxLyricsFocusPosition,
-          divisions: 30,
-          minIcon: Icons.vertical_align_top_rounded,
-          maxIcon: Icons.vertical_align_bottom_rounded,
-          labelOf: (v) => '${(v * 100).round()}%',
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsFocusPosition: v)),
-        ),
-        SettingsSwitchTile(
-          title: l10n.settingsLyricsRhythm,
-          subtitle: l10n.settingsLyricsRhythmSubtitle,
-          value: prefs.lyricsRhythmBackground,
-          onChanged: (v) => provider.update(
-            provider.prefs.copyWith(lyricsRhythmBackground: v),
+        if (!TvMode.isActive)
+          SettingsSliderTile(
+            title: l10n.settingsLyricsFocusPosition,
+            subtitle: l10n.settingsLyricsFocusPositionSubtitle,
+            value: prefs.lyricsFocusPosition,
+            min: AppPreferences.minLyricsFocusPosition,
+            max: AppPreferences.maxLyricsFocusPosition,
+            divisions: 30,
+            minIcon: Icons.vertical_align_top_rounded,
+            maxIcon: Icons.vertical_align_bottom_rounded,
+            labelOf: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => provider.update(
+              provider.prefs.copyWith(lyricsFocusPosition: v),
+            ),
           ),
-        ),
+        if (!TvMode.isActive)
+          SettingsSwitchTile(
+            title: l10n.settingsLyricsRhythm,
+            subtitle: l10n.settingsLyricsRhythmSubtitle,
+            value: prefs.lyricsRhythmBackground,
+            onChanged: (v) => provider.update(
+              provider.prefs.copyWith(lyricsRhythmBackground: v),
+            ),
+          ),
         const LyricsKeepAwakeTile(),
         SettingsSwitchTile(
           title: l10n.settingsLyricsFallback,
@@ -200,12 +204,13 @@ class LyricsSection extends StatelessWidget {
             ),
           ),
         ),
-        SettingsSwitchTile(
-          title: l10n.settingsLyricsImmersiveScreen,
-          subtitle: l10n.settingsLyricsImmersiveScreenSubtitle,
-          value: immersiveScreen,
-          onChanged: provider.setImmersiveScreen,
-        ),
+        if (!TvMode.isActive)
+          SettingsSwitchTile(
+            title: l10n.settingsLyricsImmersiveScreen,
+            subtitle: l10n.settingsLyricsImmersiveScreenSubtitle,
+            value: immersiveScreen,
+            onChanged: provider.setImmersiveScreen,
+          ),
       ],
     );
   }

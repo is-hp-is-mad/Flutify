@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../core/platform/tv_mode.dart';
 import '../../l10n/l10n.dart';
 import '../../services/immersive/immersive_glass.dart';
 import '../../theme/flutify_tokens.dart';
+import '../tv/tv_menu.dart';
 import 'app_button.dart';
 import 'app_modal.dart';
 import 'hyper_surface.dart';
@@ -23,6 +25,16 @@ Future<bool> showConfirmDialog(
   bool destructive = false,
 }) async {
   final cancelLabel = context.l10n.commonCancel;
+  if (TvMode.isActive) {
+    return showTvConfirm(
+      context,
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: destructive,
+    );
+  }
   if (context.tokens.useImmersiveGlass) {
     final answer = await ImmersiveGlass.instance.confirm(
       title: title,

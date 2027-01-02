@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../shell/shell_breakpoints.dart';
@@ -13,6 +14,7 @@ class GestureSection extends StatelessWidget {
 
   /// The desktop layout has no row swipes.
   static bool available(BuildContext context) =>
+      !TvMode.isActive &&
       !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
 
   @override
