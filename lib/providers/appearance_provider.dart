@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/platform/tv_mode.dart';
+import '../core/platform/tv_performance.dart';
 import '../models/appearance.dart';
 import '../services/storage/preferences_store.dart';
 import '../theme/accent_colors.dart';
@@ -36,7 +38,34 @@ class AppearanceProvider extends ChangeNotifier {
         // Stored data is corrupted: keep the default appearance
       }
     }
+    if (TvMode.possible) {
+      TvMode.active.addListener(_onTv);
+      TvPerformance.weak.addListener(_onTvPerformance);
+      if (TvMode.isActive) _onTv();
+    }
   }
+
+  void _onTv() {
+    TvPerformance.onTooSlow = () => _prefs.setTvTooSlow(true);
+    unawaited(TvPerformance.detect(knownSlow: _prefs.tvTooSlow));
+    _onTvPerformance();
+  }
+
+  void _onTvPerformance() {
+    TvPerformance.isLow = lowPerformance;
+    notifyListeners();
+  }
+
+  /// On a TV, whether to leave out what slow chips can't keep up with: blur,
+  /// moving backgrounds and covers, animations, words lit up one by one, and
+  /// pictures larger than needed. Never on elsewhere.
+  bool get lowPerformance =>
+      TvMode.isActive &&
+      switch (_settings.tvLowPerformance) {
+        TvLowPerformance.auto => TvPerformance.weak.value,
+        TvLowPerformance.on => true,
+        TvLowPerformance.off => false,
+      };
 
   AppearanceSettings get settings => _settings;
 
@@ -47,7 +76,26 @@ class AppearanceProvider extends ChangeNotifier {
       : _settings.accent;
 
   ThemeData theme(Brightness brightness) =>
-      MD3ETheme.build(brightness, _settings, accent);
+      MD3ETheme.build(brightness, _inUse, accent);
+
+  /// The interface of a TV has one look, and its own low performance mode.
+  AppearanceSettings get _inUse {
+    if (!TvMode.isActive) return _settings;
+    final low = lowPerformance;
+    return _settings.copyWith(
+      glassMaterial: GlassMaterial.liquid,
+      cornerStyle: CornerStyle.standard,
+      powerSaving: low,
+      reduceMotion: low || _settings.reduceMotion,
+    );
+  }
+
+  /// On a TV, dark unless the light theme was chosen: most TVs don't say
+  /// which one they want, and a bright screen is hard on the eyes at night.
+  static ThemeMode modeOf(AppearanceSettings settings) =>
+      TvMode.isActive && settings.themeMode == ThemeMode.system
+      ? ThemeMode.dark
+      : settings.themeMode;
 
   /// The app's actual brightness (the system's when "follow system"),
   /// unaffected by page-local [Theme] overrides.
@@ -60,7 +108,7 @@ class AppearanceProvider extends ChangeNotifier {
   /// (tests, self-checks).
   static Brightness brightnessOf(BuildContext context) {
     final mode = context.select<AppearanceProvider?, ThemeMode?>(
-      (a) => a?.settings.themeMode,
+      (a) => a == null ? null : modeOf(a.settings),
     );
     return switch (mode) {
       ThemeMode.light => Brightness.light,
@@ -73,6 +121,7 @@ class AppearanceProvider extends ChangeNotifier {
   void update(AppearanceSettings settings) {
     if (settings == _settings) return;
     _settings = settings;
+    TvPerformance.isLow = lowPerformance;
     notifyListeners();
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 300), _save);
@@ -93,6 +142,8 @@ class AppearanceProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    TvMode.active.removeListener(_onTv);
+    TvPerformance.weak.removeListener(_onTvPerformance);
     // Flush changes not yet written to disk before exiting
     if (_saveTimer?.isActive ?? false) _save();
     _saveTimer?.cancel();

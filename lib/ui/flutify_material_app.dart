@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../core/debug_toggles.dart';
 import '../core/perf_flags.dart';
 import '../core/platform/flutify_platform.dart';
+import '../core/platform/tv_mode.dart';
 import '../core/render/frame_rate_binding.dart';
 import '../core/render/ui_scale.dart';
 import '../l10n/app_locale.dart';
@@ -91,6 +92,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
     LinuxScaleService.ensureInitialized();
     UiScale.system = LinuxScaleService.scale.value;
     _syncUiScale();
+    TvMode.active.addListener(_onTv);
     final automation = widget.automation;
     if (automation != null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -101,12 +103,19 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
 
   @override
   void dispose() {
+    TvMode.active.removeListener(_onTv);
     _appearance.removeListener(_syncUiScale);
     LinuxScaleService.scale.removeListener(_onSystemScale);
     super.dispose();
   }
 
   void _syncUiScale() => UiScale.preference = _appearance.settings.uiScale;
+
+  /// Its own size, theme and pages.
+  void _onTv() {
+    UiScale.refresh();
+    setState(() {});
+  }
 
   void _onSystemScale() {
     UiScale.system = LinuxScaleService.scale.value;
@@ -148,13 +157,14 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
       title: 'Flutify',
       debugShowCheckedModeBanner: false,
       showPerformanceOverlay: PerfFlags.overlay,
-      scrollBehavior: settings.glassMaterial == GlassMaterial.hyper
+      scrollBehavior:
+          settings.glassMaterial == GlassMaterial.hyper && !TvMode.isActive
           ? const HyperScrollBehavior()
           : const MaterialScrollBehavior(),
       locale: AppLocale.localeFor(language),
       supportedLocales: AppLocale.supportedLocales,
       localizationsDelegates: AppLocale.delegates,
-      themeMode: settings.themeMode,
+      themeMode: AppearanceProvider.modeOf(settings),
       darkTheme: appearance.theme(Brightness.dark),
       theme: appearance.theme(Brightness.light),
       themeAnimationDuration: Duration.zero,
@@ -182,6 +192,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
                     disableAnimations:
                         media.disableAnimations ||
                         settings.reduceMotion ||
+                        appearance.lowPerformance ||
                         motionOff,
                   ),
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -217,7 +228,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
         child: PlaylistSyncPromptBinding(
           child: SuperScreenDisplayPrompt(
             child: OhosFeaturesBinding(
-              child: widget.showOnboarding
+              child: widget.showOnboarding && !TvMode.isActive
                   ? const OnboardingPromptBinding(child: MainShell())
                   : const MainShell(),
             ),
