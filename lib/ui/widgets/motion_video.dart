@@ -80,9 +80,11 @@ Uint8List normalizeFmp4Tfdt(Uint8List bytes) {
 ///   texture;
 /// - Windows: libmpv decodes into a Flutter PixelBuffer texture;
 /// - Linux: libmpv decodes into a Flutter `FlPixelBufferTexture` texture;
-/// - iOS: AVAssetReader decodes local artwork from the video track alone.
-/// - macOS and iOS streams: AVPlayer + `AVPlayerItemVideoOutput` feeds a
-///   Flutter `CVPixelBuffer` texture.
+/// - iOS: AVAssetReader decodes the video track alone, streams after a short
+///   download. A second player in the app could stop the song, which plays in
+///   WebKit's process;
+/// - macOS: AVPlayer + `AVPlayerItemVideoOutput` feeds a Flutter
+///   `CVPixelBuffer` texture.
 ///
 /// Shows [placeholder] before the first frame, on failure or on timeout; when
 /// [playing] is false the player is kept and paused on the current frame;

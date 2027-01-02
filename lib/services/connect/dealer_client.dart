@@ -78,6 +78,12 @@ class DealerClient {
   final Duration initialBackoff;
   final Duration maxBackoff;
 
+  /// How long the server has to answer [checkAlive].
+  final Duration checkTimeout;
+  final DateTime Function() _now;
+
+  static final Set<DealerClient> _clients = {};
+
   final _messages = StreamController<DealerMessage>.broadcast();
   final _requests = StreamController<DealerRequest>.broadcast();
   final _connectionIds = StreamController<String>.broadcast();
@@ -110,7 +116,10 @@ class DealerClient {
     this.firstMessageTimeout = const Duration(seconds: 10),
     this.initialBackoff = const Duration(seconds: 1),
     this.maxBackoff = const Duration(seconds: 60),
-  }) : _connector = connector ?? RustDealerChannel.connect,
+    this.checkTimeout = const Duration(seconds: 3),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now,
+       _connector = connector ?? RustDealerChannel.connect,
        _apresolve = apresolve ?? defaultApresolve;
 
   /// All pushes except the connection handshake message (broadcast).
@@ -134,6 +143,54 @@ class DealerClient {
   /// connection attempt finishes.
   String? get spclientHost => _spclientHost;
 
+  /// Whether the connection may be dead without anyone having noticed yet, see
+  /// [checkAlive].
+  bool get isChecking => _session?.checking ?? false;
+
+  /// Checks every connection after the app comes back to the front.
+  ///
+  /// A phone suspends an app that plays nothing, and the server drops its
+  /// connections meanwhile. The heartbeat was suspended too and only notices
+  /// [pingInterval] + [pongTimeout] later; until then everything the server
+  /// pushes is lost, so a song picked through Connect would never start.
+  static void checkAllAlive() {
+    for (final client in _clients.toList()) {
+      client.checkAlive();
+    }
+  }
+
+  /// Asks the server for a sign of life now and reconnects at once without
+  /// one. Waits for no backoff if the connection is known to be lost.
+  void checkAlive() {
+    if (!_wanted) return;
+    final s = _session;
+    if (_status == DealerStatus.offline) {
+      _attempts = 0;
+      connect().ignore();
+      return;
+    }
+    if (_status != DealerStatus.online || s == null || s.lost) return;
+    final asked = _now();
+    // Heard from lately: it was not suspended for long, if at all
+    s.checking = asked.difference(s.heardAt) > pingInterval + pongTimeout;
+    s.awaitsAnswer = true;
+    void lost() {
+      s.pongTimer = null;
+      if (!s.awaitsAnswer) return;
+      _attempts = 0;
+      _onLost(s);
+      if (_wanted) connect().ignore();
+    }
+
+    s.pongTimer?.cancel();
+    s.pongTimer = Timer(checkTimeout, lost);
+    try {
+      s.channel.send(jsonEncode({'type': 'ping'}));
+    } catch (_) {
+      lost();
+    }
+  }
+
   /// Connects and waits for the connection id; idempotent (returns right away
   /// if already online, and reuses the same attempt if one is in progress).
   ///
@@ -141,6 +198,7 @@ class DealerClient {
   /// in the background (except when not logged in).
   Future<void> connect() {
     _wanted = true;
+    _clients.add(this);
     if (_status == DealerStatus.online) return Future.value();
     final pending = _connecting;
     if (pending != null) return pending;
@@ -159,6 +217,7 @@ class DealerClient {
   /// Disconnects and stops reconnecting.
   Future<void> close() async {
     _wanted = false;
+    _clients.remove(this);
     _epoch++;
     _retryTimer?.cancel();
     _retryTimer = null;
@@ -206,7 +265,7 @@ class DealerClient {
         throw const DealerException('连接已取消', retryable: false);
       }
 
-      final s = _Session(channel);
+      final s = _Session(channel, _now());
       session = s;
       _session = s;
       s.sub = channel.messages.listen(
@@ -280,6 +339,8 @@ class DealerClient {
 
   void _onText(_Session s, String text) {
     if (s.lost) return;
+    s.heardAt = _now();
+    s.checking = s.awaitsAnswer = false;
     final Object? json;
     try {
       json = jsonDecode(text);
@@ -406,7 +467,12 @@ class _Session {
   Timer? pongTimer;
   bool lost = false;
 
-  _Session(this.channel) {
+  /// When the server last sent anything.
+  DateTime heardAt;
+  bool checking = false;
+  bool awaitsAnswer = false;
+
+  _Session(this.channel, this.heardAt) {
     // Failures are handled by _open's await; this avoids an unhandled error
     // when nobody is waiting
     idCompleter.future.ignore();

@@ -29,6 +29,8 @@ DealerClient _client(
   Duration pongTimeout = const Duration(seconds: 10),
   Duration initialBackoff = const Duration(milliseconds: 10),
   Duration maxBackoff = const Duration(milliseconds: 100),
+  Duration checkTimeout = const Duration(seconds: 3),
+  DateTime Function()? now,
 }) => DealerClient(
   client: resolver ?? _resolveClient(),
   headers:
@@ -42,6 +44,8 @@ DealerClient _client(
   pongTimeout: pongTimeout,
   initialBackoff: initialBackoff,
   maxBackoff: maxBackoff,
+  checkTimeout: checkTimeout,
+  now: now,
 );
 
 void main() {
@@ -233,6 +237,72 @@ void main() {
           DealerStatus.offline,
         ]),
       );
+    });
+
+    test('回到前台：长时间没消息的连接马上验证，没回应就立刻重连', () async {
+      final server = FakeDealerServer(autoPong: false);
+      var now = DateTime(2027);
+      final dealer = _client(
+        server,
+        initialBackoff: const Duration(minutes: 1),
+        checkTimeout: const Duration(milliseconds: 20),
+        now: () => now,
+      );
+      addTearDown(dealer.dispose);
+      await dealer.connect();
+
+      now = now.add(const Duration(minutes: 5)); // suspended
+      DealerClient.checkAllAlive();
+      expect(dealer.isChecking, isTrue);
+      expect(server.channels.single.pingCount, 1);
+      await until(() => dealer.connectionId == 'conn-id-2');
+      expect(server.channels.first.closed, isTrue);
+      expect(dealer.isChecking, isFalse);
+    });
+
+    test('回到前台：连接还活着就继续用', () async {
+      final server = FakeDealerServer();
+      var now = DateTime(2027);
+      final dealer = _client(
+        server,
+        checkTimeout: const Duration(milliseconds: 20),
+        now: () => now,
+      );
+      addTearDown(dealer.dispose);
+      await dealer.connect();
+
+      now = now.add(const Duration(minutes: 5));
+      dealer.checkAlive();
+      expect(dealer.isChecking, isTrue);
+      await until(() => !dealer.isChecking);
+      // Nothing was missed for so short a time: nobody has to wait
+      now = now.add(const Duration(seconds: 10));
+      dealer.checkAlive();
+      expect(dealer.isChecking, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(dealer.status, DealerStatus.online);
+      expect(server.channels, hasLength(1));
+    });
+
+    test('回到前台：已经断开的不等退避，马上重连；关闭的不动', () async {
+      final server = FakeDealerServer();
+      final dealer = _client(
+        server,
+        initialBackoff: const Duration(minutes: 1),
+      );
+      addTearDown(dealer.dispose);
+      await dealer.connect();
+      server.channels.single.drop();
+      await until(() => dealer.status == DealerStatus.offline);
+      DealerClient.checkAllAlive();
+      await until(() => dealer.connectionId == 'conn-id-2');
+
+      await dealer.close();
+      DealerClient.checkAllAlive();
+      dealer.checkAlive();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(dealer.status, DealerStatus.idle);
+      expect(server.channels, hasLength(2));
     });
 
     test('服务端断开后自动重连，并重新取 headers（令牌续期）', () async {

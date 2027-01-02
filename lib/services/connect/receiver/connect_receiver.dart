@@ -130,6 +130,11 @@ class ConnectReceiver {
   /// current state).
   bool get isActive => _machine != null && _stateIndex >= 0;
 
+  /// Whether a command from the server would get lost right now: the
+  /// connection is down, or has yet to prove that it survived the app being
+  /// suspended. The server may still list this device as online.
+  bool get isDeaf => _started && (!_registered || _dealer.isChecking);
+
   /// The current state machine and the playable order from the current
   /// state; null when this is not the active receiver.
   ({TpStateMachine machine, List<int> order})? get window {

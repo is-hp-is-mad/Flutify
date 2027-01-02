@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../services/auth/playplay_desktop_auth_service.dart';
 import '../../services/auth/spotify_auth_service.dart';
+import '../../services/connect/dealer_client.dart';
 import '../../services/network/http2_client.dart';
 import '../../services/network/network_proxy.dart';
 import '../../services/playback/playback_region_gate.dart';
@@ -130,6 +131,7 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
     final resumedFromBackground = _wasBackgrounded;
     _wasBackgrounded = false;
     _noteAwake(forceReset: resumedFromBackground);
+    if (resumedFromBackground) DealerClient.checkAllAlive();
     _refresh();
   }
 

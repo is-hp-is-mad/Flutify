@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../platform/flutify_platform.dart';
@@ -16,6 +17,8 @@ const MethodChannel _ohosDeviceInfoChannel = MethodChannel(
 ///   `俊信的 MacBook Pro`), not the raw hostname;
 /// - Android: manufacturer + model (e.g. Xiaomi 23127PN0CC); the system has
 ///   no readable user-defined name;
+/// - iOS: the name the user gave it, or the model (e.g. iPhone 17e), since iOS
+///   16 and later only tell apps "iPhone";
 /// - HarmonyOS: marketName or brand + model from `@ohos.deviceInfo`;
 /// - other platforms / read failure: the hostname, or an empty string if
 ///   that is unavailable too.
@@ -33,6 +36,11 @@ Future<String> localDeviceName() async {
     if (Platform.isWindows) return (await info.windowsInfo).computerName;
     if (Platform.isMacOS) {
       final name = (await info.macOsInfo).computerName.trim();
+      if (name.isNotEmpty) return name;
+    }
+    if (Platform.isIOS) {
+      final i = await info.iosInfo;
+      final name = iosDeviceName(name: i.name, modelName: i.modelName);
       if (name.isNotEmpty) return name;
     }
     if (Platform.isAndroid) {
@@ -53,6 +61,20 @@ Future<String> localDeviceName() async {
   } catch (_) {
     return '';
   }
+}
+
+/// Without this, an iPhone had no name at all and Connect listed it under the
+/// fallback "Web Player", which could be any device.
+@visibleForTesting
+String iosDeviceName({required String name, required String modelName}) {
+  final own = name.trim();
+  final model = modelName.trim();
+  const generic = {'iPhone', 'iPad', 'iPod touch', ''};
+  // The plugin says "Unknown device" for models newer than itself
+  if (!generic.contains(own) || model.isEmpty || model.startsWith('Unknown')) {
+    return own;
+  }
+  return model;
 }
 
 /// This device's name, read and cached at startup for synchronous use as the
