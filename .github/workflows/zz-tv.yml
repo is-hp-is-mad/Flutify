@@ -129,9 +129,10 @@ jobs:
       matrix:
         include:
           - image: system-images;android-28;android-tv;x86
-            walk: tool/zz/walk9.sh
+            walk: tool/zz/walkA.sh
           - image: system-images;android-36;android-tv;x86_64
-            walk: tool/zz/walk9.sh
+            walk: tool/zz/walkA.sh
+            device: tv_4k
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -140,3 +141,4 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           bash tool/zz/tv.sh "${{ matrix.image }}" app-debug.apk ${{ matrix.walk }}
+        env: {DEVICE: '${{ matrix.device }}'}

@@ -1,1 +1,0 @@
-start --mock; sleep 45; alive start; down; right; ok; sleep 4; left 3; right 11; sleep 1; shot 01; ok; sleep 7; shot 02; alive lyrics; right; shot 03; down; shot 04; right; shot 05; down; shot 06; sleep 6; shot 07; ok; sleep 2; shot 08; alive later; back; sleep 3; shot 09; back; sleep 2; shot 10; alive end
