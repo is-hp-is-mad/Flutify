@@ -65,7 +65,7 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 | **Windows x64** | `*-windows-x64-setup.exe` 或 `*-windows-x64.zip` | 安装版或解压即用便携版；附带 MSVC 运行库，播放依赖 WebView2 运行时（Windows 11 默认自带） |
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 或 `*-windows-arm64.zip` | 原生 ARM64 安装版或便携版 |
 | **Android** | `*-android-arm64-v8a.apk` | 绝大多数手机选此版本；不确定架构可选 `*-android-universal.apk` |
-| **安卓电视** | `*-android-armeabi-v7a.apk` | 安卓 6 及以上，支持遥控器操作和用手机扫码登录，详见 [安卓电视说明](docs/ANDROID_TV.md) |
+| **安卓电视** | `*-android-armeabi-v7a.apk` | 安卓 6 及以上，有专门的电视界面，用遥控器操作，登录用手机扫码，详见 [安卓电视说明](docs/ANDROID_TV.md) |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支持；未做 Developer ID 签名与 Apple 公证，详见 [macOS 说明](docs/MACOS.md) |
 | **iOS 15+** | `*-ios-unsigned.ipa` | 未签名，需用自己的 Apple 帐户签名后安装，尚未在真机上完整验证，详见 [iOS 说明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），遵循系统 DPI 缩放，运行需 `libmpv`；Web 模式调用系统 Chrome / Chromium / Firefox（含 Widevine），也支持直接用 Desktop API 独立播放，详见 [Linux 说明](docs/LINUX.md) |
