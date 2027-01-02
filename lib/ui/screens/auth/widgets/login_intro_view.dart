@@ -21,12 +21,16 @@ import 'login_hero.dart';
 /// option.
 ///
 /// The Desktop card is left out when that sign-in is not available. On a TV
-/// the phone comes first ([onPhoneSignIn]): typing with a remote is slow.
+/// the phone ([onPhoneSignIn]) and the Desktop card come first, side by side:
+/// both are done on a phone, and typing with a remote is slow.
 class LoginIntroView extends StatefulWidget {
   final VoidCallback? onPhoneSignIn;
   final VoidCallback onWebSignIn;
   final VoidCallback? onDesktopBrowser;
   final VoidCallback? onDesktopQr;
+
+  /// Width of the page when two cards are side by side.
+  static const double wideWidth = 860;
 
   /// Optional test override for whether Desktop API is prioritized first.
   @visibleForTesting
@@ -100,36 +104,46 @@ class _LoginIntroViewState extends State<LoginIntroView> {
       ],
     );
 
+    Widget desktopButton(VoidCallback? onPressed, String label, bool filled) =>
+        filled
+        ? AppButton.filled(
+            size: M3EButtonSize.md,
+            onPressed: onPressed,
+            child: Text(label),
+          )
+        : AppButton.outlined(
+            size: M3EButtonSize.md,
+            onPressed: onPressed,
+            child: Text(label),
+          );
+    final browserButton = widget.onDesktopBrowser == null
+        ? null
+        : desktopButton(
+            widget.onDesktopBrowser,
+            l10n.loginDesktopBrowser,
+            desktopFirst && !phone,
+          );
+    final qrButton = widget.onDesktopQr == null
+        ? null
+        : desktopButton(
+            widget.onDesktopQr,
+            phone ? l10n.tvLoginDesktopPair : l10n.loginDesktopQr,
+            phone || (desktopFirst && browserButton == null),
+          );
     final desktopCard = desktop
         ? _MethodCard(
             icon: Icons.computer_rounded,
             title: l10n.loginDesktopTitle,
             description: l10n.loginDesktopDescription,
+            // A TV rarely has a browser: the code for the phone goes first
             actions: [
-              if (widget.onDesktopBrowser != null)
-                desktopFirst
-                    ? AppButton.filled(
-                        size: M3EButtonSize.md,
-                        onPressed: widget.onDesktopBrowser,
-                        child: Text(l10n.loginDesktopBrowser),
-                      )
-                    : AppButton.outlined(
-                        size: M3EButtonSize.md,
-                        onPressed: widget.onDesktopBrowser,
-                        child: Text(l10n.loginDesktopBrowser),
-                      ),
-              if (widget.onDesktopQr != null)
-                desktopFirst && widget.onDesktopBrowser == null
-                    ? AppButton.filled(
-                        size: M3EButtonSize.md,
-                        onPressed: widget.onDesktopQr,
-                        child: Text(l10n.loginDesktopQr),
-                      )
-                    : AppButton.outlined(
-                        size: M3EButtonSize.md,
-                        onPressed: widget.onDesktopQr,
-                        child: Text(l10n.loginDesktopQr),
-                      ),
+              if (phone) ...[
+                ?qrButton,
+                ?browserButton,
+              ] else ...[
+                ?browserButton,
+                ?qrButton,
+              ],
             ],
           )
         : null;
@@ -138,8 +152,8 @@ class _LoginIntroViewState extends State<LoginIntroView> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: LoginHero(size: 132)),
-        const SizedBox(height: 24),
+        Center(child: LoginHero(size: phone ? 72 : 132)),
+        SizedBox(height: phone ? 12 : 24),
         Text(
           l10n.loginTitle,
           textAlign: TextAlign.center,
@@ -160,22 +174,25 @@ class _LoginIntroViewState extends State<LoginIntroView> {
         ),
         const SizedBox(height: 24),
         if (phone) ...[
-          _MethodCard(
-            icon: Icons.phone_android_rounded,
-            title: l10n.tvLoginTitle,
-            description: l10n.tvLoginDescription,
-            actions: [
-              AppButton.icon(
-                size: M3EButtonSize.md,
-                onPressed: widget.onPhoneSignIn,
-                icon: const Icon(Icons.qr_code_rounded, size: 20),
-                label: Text(l10n.tvLoginAction),
-              ),
-            ],
+          _PhoneAndDesktop(
+            phone: _MethodCard(
+              icon: Icons.phone_android_rounded,
+              title: l10n.tvLoginTitle,
+              description: l10n.tvLoginDescription,
+              actions: [
+                AppButton.icon(
+                  size: M3EButtonSize.md,
+                  onPressed: widget.onPhoneSignIn,
+                  icon: const Icon(Icons.qr_code_rounded, size: 20),
+                  label: Text(l10n.tvLoginAction),
+                ),
+              ],
+            ),
+            desktop: desktopCard,
           ),
           const SizedBox(height: 14),
-        ],
-        if (desktopFirst) ...[
+          webCard,
+        ] else if (desktopFirst) ...[
           desktopCard!,
           const SizedBox(height: 14),
           webCard,
@@ -196,6 +213,38 @@ class _LoginIntroViewState extends State<LoginIntroView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The two cards side by side and equally high, or one below the other where
+/// there is no room for that.
+class _PhoneAndDesktop extends StatelessWidget {
+  final Widget phone;
+  final Widget? desktop;
+
+  const _PhoneAndDesktop({required this.phone, required this.desktop});
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = this.desktop;
+    if (desktop == null) return phone;
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 640
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [phone, const SizedBox(height: 14), desktop],
+            )
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: phone),
+                  const SizedBox(width: 14),
+                  Expanded(child: desktop),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -226,41 +275,49 @@ class _MethodCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
+          // The buttons line up with those of a higher card beside this one
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: colorScheme.onSecondaryContainer,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 22,
+                        color: colorScheme.onSecondaryContainer,
+                      ),
                     ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  description,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.5,
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              description,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                height: 1.5,
-              ),
             ),
             const SizedBox(height: 16),
             Row(

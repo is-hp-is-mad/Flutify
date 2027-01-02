@@ -1,0 +1,2 @@
+start --mock; sleep 45; alive start; down; right; ok; sleep 4; left 3; sleep 1; ok; sleep 5; shot 02; right; shot 03; ok; sleep 7; shot 04lyrics; right; shot 05; down; shot 06; down 2; shot 07; ok; sleep 2; shot 08; back; sleep 3; shot 09; back; sleep 3; shot 10closed; back; sleep 4; shot 11; alive back
+adb shell am force-stop $pkg; start --mock; sleep 40; left 4; right 12; shot 20; ok; sleep 2; shot 21; down; shot 22; down 2; shot 23; ok; sleep 4; shot 24; down 3; shot 25; ok; sleep 3; shot 26; down 4; shot 27; right; shot 28; up 2; shot 29; alive end

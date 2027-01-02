@@ -2480,6 +2480,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvLoginAction => 'Scan a code';
 
   @override
+  String get tvLoginDesktopPair => 'Pair with your phone';
+
+  @override
   String get tvLoginStepScan =>
       'Connect the phone to the same Wi-Fi as the TV and scan this code with its camera';
 
@@ -2539,6 +2542,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountModeDesktop => 'Logged in with the Desktop API';
+
+  @override
+  String get accountModeDesktopPlayback =>
+      'Playback and your library use this login. Nothing else needs authorizing.';
 
   @override
   String get playbackErrorDesktopSession =>

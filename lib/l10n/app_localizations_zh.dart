@@ -2328,6 +2328,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tvLoginAction => '扫码登录';
 
   @override
+  String get tvLoginDesktopPair => '手机配对登录';
+
+  @override
   String get tvLoginStepScan => '手机和电视连同一个 Wi-Fi，用相机扫这个码';
 
   @override
@@ -2380,6 +2383,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountModeDesktop => 'Desktop API 登录';
+
+  @override
+  String get accountModeDesktopPlayback => '播放和曲库都用这次登录，不用再授权。';
 
   @override
   String get playbackErrorDesktopSession =>
@@ -6077,6 +6083,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tvLoginAction => '掃碼登入';
 
   @override
+  String get tvLoginDesktopPair => '手機配對登入';
+
+  @override
   String get tvLoginStepScan => '手機和電視連同一個 Wi-Fi，用相機掃這個碼';
 
   @override
@@ -6129,6 +6138,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get accountModeDesktop => 'Desktop API 登入';
+
+  @override
+  String get accountModeDesktopPlayback => '播放和曲庫都用這次登入，不用再授權。';
 
   @override
   String get playbackErrorDesktopSession =>

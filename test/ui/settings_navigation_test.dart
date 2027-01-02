@@ -39,7 +39,11 @@ void main() {
     }
   }
 
-  Future<FakeAudioPlayerService> pumpApp(WidgetTester tester, Size size) async {
+  Future<FakeAudioPlayerService> pumpApp(
+    WidgetTester tester,
+    Size size, {
+    bool desktopLogin = false,
+  }) async {
     final audio = FakeAudioPlayerService();
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -49,6 +53,20 @@ void main() {
     addTearDown(() => ArtworkPalette.enabled = palette);
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.init();
+    if (desktopLogin) {
+      await storage.auth.setUsername('account');
+      await storage.auth.writeSession(
+        storage.auth.sessionEpoch,
+        storage.auth.desktopSessionWrites(
+          refreshToken: 'test-refresh',
+          dpopPem: 'test-key',
+          accessToken: 'test-token',
+          accessExpiryMs: DateTime.now()
+              .add(const Duration(hours: 1))
+              .millisecondsSinceEpoch,
+        ),
+      );
+    }
     await tester.pumpWidget(
       FlutifyApp(
         storageService: storage,
@@ -65,6 +83,27 @@ void main() {
   Future<void> tearDownApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 11));
+  }
+
+  for (final desktopLogin in [false, true]) {
+    testWidgets('a Desktop login ($desktopLogin) is not asked to authorize '
+        'playback again', (tester) async {
+      await pumpApp(tester, const Size(390, 844), desktopLogin: desktopLogin);
+      pushSettings(tester);
+      await settle(tester);
+      await tester.tap(find.byKey(SettingsCategory.playback.key));
+      await settle(tester);
+      expect(
+        find.text('使用 Desktop API (PlayPlay v5) 播放'),
+        desktopLogin ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text('播放和曲库都用这次登录，不用再授权。'),
+        desktopLogin ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('播放尚未授权，请扫码授权'), findsNothing);
+      await tearDownApp(tester);
+    });
   }
 
   test('every group file is used by a category', () {

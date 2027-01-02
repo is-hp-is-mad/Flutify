@@ -2358,6 +2358,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tvLoginAction => 'コードを読み取る';
 
   @override
+  String get tvLoginDesktopPair => 'スマホとペアリング';
+
+  @override
   String get tvLoginStepScan => 'スマホをテレビと同じ Wi-Fi に接続し、カメラでこのコードを読み取ります';
 
   @override
@@ -2412,6 +2415,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get accountModeDesktop => 'Desktop API でログイン中';
+
+  @override
+  String get accountModeDesktopPlayback =>
+      '再生もライブラリもこのログインを使います。追加の認証は必要ありません。';
 
   @override
   String get playbackErrorDesktopSession =>

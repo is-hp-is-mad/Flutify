@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../../models/playback_state.dart' show SpotifyRepeatMode;
+import '../../../../providers/auth_provider.dart';
 import '../../../../providers/playback_provider.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
@@ -39,6 +41,10 @@ class PlaybackSection extends StatelessWidget {
     final useDesktopPlayPlayApi = context.select<PreferencesProvider, bool>(
       (p) => p.prefs.useDesktopPlayPlayApi,
     );
+    // Playback then follows the login itself: nothing to turn on or authorize
+    final desktopSession = context.select<AuthProvider?, bool>(
+      (a) => a?.isDesktopSession ?? false,
+    );
     final debugSaveDesktopOgg = context.select<PreferencesProvider, bool>(
       (p) => p.prefs.debugSaveDesktopOgg,
     );
@@ -67,56 +73,50 @@ class PlaybackSection extends StatelessWidget {
     return SettingsSection(
       title: l10n.settingsPlaybackSection,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SettingsSwitchTile(
-              title: isZh
-                  ? '使用 Desktop API (PlayPlay v5) 播放'
-                  : 'Use Desktop API (PlayPlay v5) playback',
-              subtitle: isZh
-                  ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。开启后会沿用当前 Web 登录请求 Desktop 授权，用于曲库和歌单等接口。'
-                  : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk). Uses your Web session to request Desktop access for the catalog and playlists.',
-              value: useDesktopPlayPlayApi,
-              onChanged: (v) async {
-                if (!v) {
-                  preferences.update(
-                    preferences.prefs.copyWith(useDesktopPlayPlayApi: false),
-                  );
-                  return;
-                }
-                final confirmed = await _DesktopApiRiskDialog.show(
-                  context,
-                  isZh: isZh,
-                );
-                if (confirmed == true && context.mounted) {
-                  preferences.update(
-                    preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
-                  );
-                  await DesktopOAuthScreen.authorizeIfNeeded(
-                    context,
-                    userInitiated: true,
-                  );
-                }
-              },
-            ),
-            DesktopPlaybackStatusLine(key: ValueKey(useDesktopPlayPlayApi)),
-          ],
-        ),
-        DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
-        if (useDesktopPlayPlayApi)
+        if (desktopSession)
           SettingsTile(
-            title: isZh ? 'Spotify Desktop 扫码授权' : 'Spotify Desktop QR sign-in',
-            subtitle: isZh
-                ? '使用手机 Spotify 扫描二维码或输入配对码快速完成 Desktop API 授权'
-                : 'Scan a QR code with Spotify on your phone to authorize Desktop API',
-            trailing: Icon(
-              Icons.qr_code_2_rounded,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              size: 20,
-            ),
-            onTap: () => DesktopQrLoginScreen.open(context),
+            title: l10n.accountModeDesktop,
+            subtitle: l10n.accountModeDesktopPlayback,
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SettingsSwitchTile(
+                title: isZh
+                    ? '使用 Desktop API (PlayPlay v5) 播放'
+                    : 'Use Desktop API (PlayPlay v5) playback',
+                subtitle: isZh
+                    ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。开启后会沿用当前 Web 登录请求 Desktop 授权，用于曲库和歌单等接口。'
+                    : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk). Uses your Web session to request Desktop access for the catalog and playlists.',
+                value: useDesktopPlayPlayApi,
+                onChanged: (v) async {
+                  if (!v) {
+                    preferences.update(
+                      preferences.prefs.copyWith(useDesktopPlayPlayApi: false),
+                    );
+                    return;
+                  }
+                  final confirmed = await _DesktopApiRiskDialog.show(
+                    context,
+                    isZh: isZh,
+                  );
+                  if (confirmed == true && context.mounted) {
+                    preferences.update(
+                      preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
+                    );
+                    await DesktopOAuthScreen.authorizeIfNeeded(
+                      context,
+                      userInitiated: true,
+                    );
+                  }
+                },
+              ),
+              DesktopPlaybackStatusLine(key: ValueKey(useDesktopPlayPlayApi)),
+              if (useDesktopPlayPlayApi) _DesktopQrTile(isZh: isZh),
+            ],
           ),
+        DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
         if (useDesktopPlayPlayApi)
           SettingsSwitchTile(
             title: isZh
@@ -259,6 +259,39 @@ class DefaultRepeatTile extends StatelessWidget {
           playback.updateDefaultRepeatMode(v);
         },
       ),
+    );
+  }
+}
+
+/// Authorizes Desktop API playback for the Web login. Gone once that is done,
+/// back when the authorization is lost.
+class _DesktopQrTile extends StatelessWidget {
+  final bool isZh;
+
+  const _DesktopQrTile({required this.isZh});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.read<PlayPlayDesktopAuthService?>();
+    if (auth == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: auth.statusChanges,
+      builder: (context, _) => auth.hasDesktopCredentials
+          ? const SizedBox.shrink()
+          : SettingsTile(
+              title: isZh
+                  ? 'Spotify Desktop 扫码授权'
+                  : 'Spotify Desktop QR sign-in',
+              subtitle: isZh
+                  ? '使用手机 Spotify 扫描二维码或输入配对码快速完成 Desktop API 授权'
+                  : 'Scan a QR code with Spotify on your phone to authorize Desktop API',
+              trailing: Icon(
+                Icons.qr_code_2_rounded,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 20,
+              ),
+              onTap: () => DesktopQrLoginScreen.open(context),
+            ),
     );
   }
 }

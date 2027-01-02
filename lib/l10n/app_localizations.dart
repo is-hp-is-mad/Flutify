@@ -4367,6 +4367,12 @@ abstract class AppLocalizations {
   /// **'扫码登录'**
   String get tvLoginAction;
 
+  /// 电视登录页：Desktop 登录的扫码和配对码
+  ///
+  /// In zh, this message translates to:
+  /// **'手机配对登录'**
+  String get tvLoginDesktopPair;
+
   /// No description provided for @tvLoginStepScan.
   ///
   /// In zh, this message translates to:
@@ -4468,6 +4474,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'Desktop API 登录'**
   String get accountModeDesktop;
+
+  /// 播放设置：已用 Desktop API 登录，代替授权开关
+  ///
+  /// In zh, this message translates to:
+  /// **'播放和曲库都用这次登录，不用再授权。'**
+  String get accountModeDesktopPlayback;
 
   /// No description provided for @playbackErrorDesktopSession.
   ///

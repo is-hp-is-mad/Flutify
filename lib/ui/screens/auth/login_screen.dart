@@ -207,7 +207,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(28, 0, 28, 40),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
+                          constraints: BoxConstraints(
+                            maxWidth: TvMode.isActive
+                                ? LoginIntroView.wideWidth
+                                : 420,
+                          ),
                           child: AnimatedSwitcher(
                             duration: Duration(
                               milliseconds: reduceMotion ? 0 : 420,
