@@ -33,7 +33,6 @@ void main() {
     required VoidCallback onWeb,
     VoidCallback? onBrowser,
     VoidCallback? onQr,
-    VoidCallback? onPhone,
     bool? preferDesktop,
     Locale locale = const Locale('zh'),
     Size size = const Size(360, 740),
@@ -51,7 +50,6 @@ void main() {
             body: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: LoginIntroView(
-                onPhoneSignIn: onPhone,
                 onWebSignIn: onWeb,
                 onDesktopBrowser: onBrowser,
                 onDesktopQr: onQr,
@@ -103,42 +101,6 @@ void main() {
     await pumpIntro(tester, onWeb: () {});
     expect(find.text('Desktop API'), findsNothing);
   });
-
-  for (final locale in AppLocalizations.supportedLocales) {
-    testWidgets('电视上手机登录和 Desktop 登录并排：$locale', (tester) async {
-      final taps = <String>[];
-      final l10n = lookupAppLocalizations(locale);
-      await pumpIntro(
-        tester,
-        onWeb: () {},
-        onPhone: () => taps.add('phone'),
-        onBrowser: () => taps.add('browser'),
-        onQr: () => taps.add('pair'),
-        locale: locale,
-        size: const Size(916, 540),
-      );
-      expect(tester.takeException(), isNull);
-      final phone = tester.getRect(find.text(l10n.tvLoginAction));
-      final pair = tester.getRect(find.text(l10n.tvLoginDesktopPair));
-      final browser = tester.getRect(find.text(l10n.loginDesktopBrowser));
-      expect(
-        tester.getCenter(find.byIcon(Icons.phone_android_rounded)).dy,
-        closeTo(
-          tester.getCenter(find.byIcon(Icons.computer_rounded)).dy,
-          // A title of two lines makes its row a little higher
-          8,
-        ),
-      );
-      expect(phone.right, lessThan(pair.left));
-      expect(pair.right, lessThan(browser.left));
-      expect(pair.center.dy, closeTo(phone.center.dy, 1));
-      // No scrolling to reach either of them
-      expect(phone.bottom, lessThan(540));
-      await tester.tap(find.text(l10n.tvLoginAction));
-      await tester.tap(find.text(l10n.tvLoginDesktopPair));
-      expect(taps, ['phone', 'pair']);
-    });
-  }
 
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets('窄屏放得下：$locale', (tester) async {
