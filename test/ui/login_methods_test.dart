@@ -122,8 +122,12 @@ void main() {
       final pair = tester.getRect(find.text(l10n.tvLoginDesktopPair));
       final browser = tester.getRect(find.text(l10n.loginDesktopBrowser));
       expect(
-        tester.getTopLeft(find.text(l10n.tvLoginTitle)).dy,
-        tester.getTopLeft(find.text(l10n.loginDesktopTitle)).dy,
+        tester.getCenter(find.byIcon(Icons.phone_android_rounded)).dy,
+        closeTo(
+          tester.getCenter(find.byIcon(Icons.computer_rounded)).dy,
+          // A title of two lines makes its row a little higher
+          8,
+        ),
       );
       expect(phone.right, lessThan(pair.left));
       expect(pair.right, lessThan(browser.left));
