@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><body><script>
+// Native HLS, not encrypted, through WebAudio; then a plain file the same way.
+window.result = null;
+const run = async (src) => {
+  const el = document.createElement('audio'); document.body.append(el);
+  const ctx = new AudioContext(); const a = ctx.createAnalyser();
+  ctx.createMediaElementSource(el).connect(a); a.connect(ctx.destination);
+  const rms = () => { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length); };
+  let err = ''; el.src = src; await ctx.resume().catch((e) => err += e); el.play().catch((e) => err += e);
+  const out = []; for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 1000)); out.push(el.currentTime.toFixed(1) + '/' + rms().toFixed(5)); }
+  el.pause(); return {src, state: ctx.state, err, out};
+};
+(async () => { try { window.result = [await run('audio.m3u8'), await run('audio.mp4')]; } catch (e) { window.result = String(e); } })();
+</script>
