@@ -87,8 +87,42 @@ const trackListeners = [];
 const clearTrackListeners = () => {
   for (const remove of trackListeners.splice(0)) remove();
 };
-const playIfRequested = (el, gen) => {
+// iOS: the page's own pause while it restarts a stuck start, not the system's.
+let ownPause = null;
+const pauseByPage = (el) => { ownPause = el; el.pause(); };
+const wantsSound = (el, gen) => audio === el && gen === curGen && gen === intentGen &&
+  playRequested && el.paused && !el.ended;
+const reportInterrupted = (el, gen, why) => send('interrupted',
+  {gen, why, position: el.currentTime || 0, visible: document.visibilityState});
+// WebKit can turn a play() down without an event or a rejected promise, when it
+// fails to get the audio session. The song would stay at zero until the
+// listener pressed twice, so ask again a few times, then say that it is paused.
+const ignoredPlayDelays = [700, 1500, 3000];
+let playWatch = 0;
+const watchIgnoredPlay = (el, gen, attempt) => {
+  const watch = ++playWatch;
+  setTimeout(() => {
+    if (watch !== playWatch || !wantsSound(el, gen)) return;
+    if (attempt + 1 < ignoredPlayDelays.length) {
+      send('log', {msg: '[ios-play] 系统没有理会播放请求，再试一次（第 ' + (attempt + 1) + ' 次）', gen});
+      playIfRequested(el, gen, attempt + 1);
+    } else {
+      reportInterrupted(el, gen, 'play-ignored');
+    }
+  }, ignoredPlayDelays[attempt]);
+};
+// The system pauses the element by itself: another app, a call, unplugged
+// headphones. Flutify has to know, or its button still shows "playing".
+const watchInterruption = (el, gen, listen) => listen('pause', () => {
+  const own = ownPause === el;
+  ownPause = null;
+  if (own || !wantsSound(el, gen)) return;
+  playWatch++; // It had started, so that play() was not turned down
+  reportInterrupted(el, gen, 'paused');
+});
+const playIfRequested = (el, gen, attempt = 0) => {
   if (audio !== el || gen !== intentGen || !playRequested) return;
+  if (iosPlayback) watchIgnoredPlay(el, gen, attempt);
   // Our iOS WKWebView permits audio from the app's own play controls.
   // Start in the intended audio mode instead of waiting to unmute a hidden element.
   el.muted = !iosPlayback;
@@ -265,7 +299,7 @@ const watchStall = (el, gsend, listen = el.addEventListener.bind(el)) => {
           // Allow WebKit to finish the pause before requesting playback
           // again. A newer pause, track change or stop wins.
           const gen = curGen, revision = intentRevision;
-          el.pause();
+          pauseByPage(el);
           setTimeout(() => {
             if (audio === el && gen === curGen && revision === intentRevision &&
                 el.paused && playRequested && !el.ended) playIfRequested(el, gen);
@@ -278,7 +312,7 @@ const watchStall = (el, gsend, listen = el.addEventListener.bind(el)) => {
         }
         if (stalledTicks >= 12) {
           stop();
-          el.pause();
+          pauseByPage(el);
           gsend('error', {msg: 'iOS HLS 播放超时，未收到音频帧 (readyState=' + el.readyState + ')'});
           return;
         }
@@ -609,6 +643,8 @@ window.emePlayNativeFps = (gen, fileIdHex, autoplay = true, revision = 0, positi
       } catch (err) { gsend('error', {msg: 'needkey 处理异常: ' + err}); }
     });
     if (iosPlayback) {
+      ownPause = null;
+      watchInterruption(el, myGen, listen);
       watchIosControls(el, myGen, listen);
       let clockStarted = false;
       listen('timeupdate', () => {
@@ -673,6 +709,11 @@ window.emePause = (gen = curGen, revision = intentRevision + 1) => {
 };
 window.emeResume = (gen = curGen, revision = intentRevision + 1) => {
   if (acceptIntent(gen, revision, true) && curGen === gen && audio) playIfRequested(audio, gen);
+};
+// Plays on after the system paused the song, unless the listener paused,
+// stopped or changed the song meanwhile.
+window.emeRecover = (gen) => {
+  if (audio && wantsSound(audio, gen)) playIfRequested(audio, gen);
 };
 window.emeStop = (gen, revision) => {
   if (!acceptIntent(gen, revision, false)) return;

@@ -74,6 +74,13 @@ class ConnectRemotePlay {
       );
       return false;
     }
+    // The server would push the song back over a connection that is gone, and
+    // it would load for ever. Play it here; once the connection is back,
+    // [PlaybackReceiverHost] tells the server what plays.
+    if (!remote && (receiverHost?.receiver.isDeaf ?? false)) {
+      debugPrint('[Connect] 本机播放端的连接还没恢复，先在本机播放');
+      return false;
+    }
     final request = ConnectPlayRequest.from(
       context: context,
       tracks: tracks,

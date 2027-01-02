@@ -3,6 +3,9 @@ import Flutter
 import UIKit
 
 /// Mirrors the macOS texture channel. Watch feed audio is managed separately.
+///
+/// Nothing here may use AVPlayer, not even a muted one: it would take part in
+/// this app's own audio session, while the song plays in WebKit's process.
 final class MotionVideoChannel {
   private let textures: FlutterTextureRegistry
   private let channel: FlutterMethodChannel
@@ -75,6 +78,7 @@ final class MotionVideoChannel {
     let video = IOSMotionVideo(
       mediaUrl: mediaUrl,
       tempFile: tempFile,
+      cacheDir: cacheDir,
       playing: playing,
       textures: textures,
       channel: channel
@@ -94,13 +98,16 @@ final class MotionVideoChannel {
 }
 
 private final class IOSMotionVideo: NSObject, FlutterTexture {
-  private let frameReader: CanvasFrameReader?
+  /// The same limit as CanvasService in Dart: these are the same clips.
+  private static let maxBytes: Int64 = 12 * 1024 * 1024
+  private var frameReader: CanvasFrameReader?
+  private let remoteUrl: URL?
+  private var download: URLSessionDownloadTask?
+  private let cacheDir: URL
   private var frameTask: Task<Void, Never>?
   private var elapsed: TimeInterval = 0
   private var lastTick: TimeInterval?
-  private let output: AVPlayerItemVideoOutput?
-  private let player: AVPlayer?
-  private let tempFile: URL?
+  private var tempFile: URL?
   private weak var textures: FlutterTextureRegistry?
   private weak var channel: FlutterMethodChannel?
   private let bufferLock = NSLock()
@@ -110,38 +117,23 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
   private var sentReady = false
   private var reportedSize: CGSize = .zero
   private var timer: Timer?
-  private var statusObserver: NSKeyValueObservation?
-  private var endObserver: NSObjectProtocol?
   private var released = false
 
   init(
     mediaUrl: URL,
     tempFile: URL?,
+    cacheDir: URL,
     playing: Bool,
     textures: FlutterTextureRegistry,
     channel: FlutterMethodChannel
   ) {
     if mediaUrl.isFileURL {
       frameReader = CanvasFrameReader(url: mediaUrl)
-      output = nil
-      player = nil
+      remoteUrl = nil
     } else {
-      // Only the watch feed streams a remote URL.
-      frameReader = nil
-      let output = AVPlayerItemVideoOutput(
-        pixelBufferAttributes: CanvasFrameReader.pixelBufferAttributes
-      )
-      let item = AVPlayerItem(url: mediaUrl)
-      item.add(output)
-      let player = AVPlayer(playerItem: item)
-      player.allowsExternalPlayback = false
-      player.isMuted = true
-      player.volume = 0
-      player.actionAtItemEnd = .none
-      player.preventsDisplaySleepDuringVideoPlayback = false
-      self.output = output
-      self.player = player
+      remoteUrl = mediaUrl
     }
+    self.cacheDir = cacheDir
     self.tempFile = tempFile
     self.wantPlaying = playing
     self.textures = textures
@@ -152,52 +144,52 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
   func start(id: Int64) {
     guard !released else { return }
     self.textureId = id
-    if let item = player?.currentItem { observeStream(item) }
     if wantPlaying { setPlaying(true) }
   }
 
-  private func observeStream(_ item: AVPlayerItem) {
-    endObserver = NotificationCenter.default.addObserver(
-      forName: .AVPlayerItemDidPlayToEndTime,
-      object: item,
-      queue: .main
-    ) { [weak self] _ in
-      guard let self, !self.released, let player = self.player else { return }
-      let start = player.currentItem?.seekableTimeRanges.first?.timeRangeValue.start ?? .zero
-      player.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-        DispatchQueue.main.async {
-          self?.playIfReady()
+  /// Fetches the clip once it has to play. The frame reader needs a local
+  /// file, and these clips only last a few seconds.
+  private func fetch(_ url: URL) {
+    guard download == nil, frameReader == nil else { return }
+    let file = cacheDir.appendingPathComponent("\(UUID().uuidString).mp4")
+    let task = URLSession.shared.downloadTask(with: url) { [weak self] temporary, response, error in
+      // The download is deleted as soon as this closure returns.
+      var failure = error
+      if let temporary, failure == nil {
+        do {
+          guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+          }
+          let size = try temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+          guard size <= Self.maxBytes else { throw URLError(.dataLengthExceedsMaximum) }
+          try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true
+          )
+          try FileManager.default.moveItem(at: temporary, to: file)
+        } catch {
+          failure = error
         }
       }
-    }
-
-    statusObserver = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
       DispatchQueue.main.async {
-        guard let self = self, !self.released else { return }
-        switch item.status {
-        case .readyToPlay:
-          self.playIfReady()
-        case .failed:
-          self.fail(item.error?.localizedDescription ?? "AVPlayer failed")
-        default:
-          break
+        guard let self, !self.released else {
+          try? FileManager.default.removeItem(at: file)
+          return
+        }
+        if let failure {
+          self.fail(failure.localizedDescription)
+        } else {
+          self.tempFile = file
+          self.frameReader = CanvasFrameReader(url: file)
         }
       }
     }
+    download = task
+    task.resume()
   }
 
   private func fail(_ message: String) {
     setPlaying(false)
     channel?.invokeMethod("error", arguments: ["id": textureId, "message": message])
-  }
-
-  private func playIfReady() {
-    guard !released, wantPlaying, let player, let item = player.currentItem,
-          item.status == .readyToPlay else { return }
-    for track in item.tracks where track.assetTrack?.mediaType == .audio {
-      track.isEnabled = false
-    }
-    player.play()
   }
 
   private func startPolling() {
@@ -210,35 +202,22 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
   }
 
   private func pollFrame() {
-    guard !released, wantPlaying else { return }
+    // Never queue up decode work if the device falls behind.
+    guard !released, wantPlaying, let frameReader, frameTask == nil else { return }
     let now = CACurrentMediaTime()
-    if let frameReader {
-      // Never queue up decode work if the device falls behind.
-      guard frameTask == nil else { return }
-      if let lastTick { elapsed += min(now - lastTick, 0.1) }
-      lastTick = now
-      frameTask = Task { @MainActor [weak self, elapsed] in
-        defer { self?.frameTask = nil }
-        do {
-          let frame = try await frameReader.frame(at: elapsed)
-          guard let self, !self.released, self.wantPlaying, let frame else { return }
-          self.publish(frame)
-        } catch {
-          guard let self, !self.released else { return }
-          self.fail(error.localizedDescription)
-        }
+    if let lastTick { elapsed += min(now - lastTick, 0.1) }
+    lastTick = now
+    frameTask = Task { @MainActor [weak self, elapsed] in
+      defer { self?.frameTask = nil }
+      do {
+        let frame = try await frameReader.frame(at: elapsed)
+        guard let self, !self.released, self.wantPlaying, let frame else { return }
+        self.publish(frame)
+      } catch {
+        guard let self, !self.released else { return }
+        self.fail(error.localizedDescription)
       }
-      return
     }
-    guard let output else { return }
-    let itemTime = output.itemTime(forHostTime: now)
-    guard itemTime.isValid, output.hasNewPixelBuffer(forItemTime: itemTime),
-          let pixelBuffer = output.copyPixelBuffer(forItemTime: itemTime, itemTimeForDisplay: nil)
-    else {
-      return
-    }
-
-    publish(pixelBuffer)
   }
 
   private func publish(_ pixelBuffer: CVPixelBuffer) {
@@ -271,13 +250,12 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
     guard !released else { return }
     wantPlaying = playing
     if playing {
+      if let remoteUrl { fetch(remoteUrl) }
       startPolling()
-      playIfReady()
     } else {
       timer?.invalidate()
       timer = nil
       lastTick = nil
-      player?.pause()
     }
   }
 
@@ -293,16 +271,8 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
     released = true
     timer?.invalidate()
     timer = nil
-    statusObserver?.invalidate()
-    statusObserver = nil
-    if let obs = endObserver {
-      NotificationCenter.default.removeObserver(obs)
-      endObserver = nil
-    }
+    download?.cancel()
     frameTask?.cancel()
-    player?.pause()
-    if let output { player?.currentItem?.remove(output) }
-    player?.replaceCurrentItem(with: nil)
     if textureId >= 0 {
       textures?.unregisterTexture(textureId)
     }

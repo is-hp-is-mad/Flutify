@@ -1037,7 +1037,11 @@ class EmePlayer {
           _fairPlayUnavailable = false;
         }
         _throttledInARow = 0;
+        _interruption?.cancel();
+        _interruption = null;
         _stateController.add(EmePlayerState.playing);
+      case 'interrupted':
+        _onInterrupted(ev);
       case 'buffering':
         _stateController.add(EmePlayerState.buffering);
       case 'ended':
@@ -1071,6 +1075,67 @@ class EmePlayer {
     }
   }
 
+  /// iOS: whether a song that the system stopped may play on by itself. Set at
+  /// startup, asks the native side (`PlaybackInterruption` in
+  /// AppDelegate.swift). Null: never.
+  Future<bool> Function()? mayPlayOn;
+
+  /// How long the system gets to let the song play on before it is reported as
+  /// paused.
+  @visibleForTesting
+  static Duration interruptionGrace = const Duration(milliseconds: 800);
+  Timer? _interruption;
+
+  /// Playing on once has to do: if the system stops the song again right away,
+  /// it means it.
+  static const Duration playOnPause = Duration(seconds: 10);
+  final Stopwatch _sincePlayOn = Stopwatch();
+
+  /// The song stopped, but not because the listener paused it. Report that, so
+  /// that the next tap on play plays, instead of pausing what is already
+  /// silent.
+  void _onInterrupted(Map<String, dynamic> ev) {
+    if (!_wantsPlay) return;
+    final seconds = ev['position'];
+    debugPrint(
+      '[ios-play] 系统停下了播放 原因=${ev['why']} '
+      't=${seconds is num ? seconds.toStringAsFixed(1) : '?'} '
+      '页面=${ev['visible']} gen=$_playGen',
+    );
+    _interruption?.cancel();
+    if (ev['why'] != 'paused') {
+      _interruption = null;
+      _stateController.add(EmePlayerState.paused);
+      return;
+    }
+    final gen = _playGen;
+    final revision = _intentRevision;
+    _interruption = Timer(interruptionGrace, () async {
+      bool current() =>
+          !_disposed && gen == _playGen && revision == _intentRevision;
+      if (!current()) return;
+      var playOn = false;
+      if (!_sincePlayOn.isRunning || _sincePlayOn.elapsed > playOnPause) {
+        try {
+          playOn = await mayPlayOn?.call() ?? false;
+        } catch (_) {}
+      }
+      // It may have played on, or the listener may have pressed something
+      if (!current() || _interruption == null) return;
+      _interruption = null;
+      if (playOn) {
+        _sincePlayOn
+          ..reset()
+          ..start();
+        debugPrint('[ios-play] 回到主屏幕时被停下，接着放 gen=$gen');
+        // Turned down again, the page reports it and this ends as paused
+        await _js('emeRecover($gen)');
+      } else {
+        _stateController.add(EmePlayerState.paused);
+      }
+    });
+  }
+
   /// Classifies by HLS.js details / error text: flags clear DRM/CDM absence
   /// (retrying is pointless); a page media error doesn't prove the web login
   /// has expired, and token / license errors are classified by the proxy by
@@ -1096,6 +1161,7 @@ class EmePlayer {
     _live.remove(this);
     if (_disposed) return;
     _disposed = true;
+    _interruption?.cancel();
     unawaited(_mediaControls.close());
     await stop();
     await _headless?.dispose();

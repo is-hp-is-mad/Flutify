@@ -15,7 +15,7 @@ const deferred = () => {
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 
 function harness({ ios = false } = {}) {
-  const audios = [], players = [], sessions = [];
+  const audios = [], players = [], sessions = [], sent = [], timers = [];
   class Events {
     listeners = new Map();
     addEventListener(name, fn) {
@@ -33,8 +33,11 @@ function harness({ ios = false } = {}) {
     duration = 100;
     playCalls = 0;
     playDone = null;
+    ignorePlay = false;
     play() {
       this.playCalls++;
+      // WebKit without the audio session: no event, no rejection, still paused
+      if (this.ignorePlay) return new Promise(() => {});
       this.paused = false;
       return this.playDone?.promise || Promise.resolve();
     }
@@ -76,13 +79,23 @@ function harness({ ios = false } = {}) {
       body: { appendChild: a => audios.push(a) },
     },
     navigator: { userAgent: 'test' },
-    flutter_inappwebview: { callHandler() {} },
-    setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {},
+    flutter_inappwebview: { callHandler: (_, json) => sent.push(JSON.parse(json)) },
+    setInterval: () => 1, clearInterval() {}, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout() {},
     fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
   });
   context.window = context;
   vm.runInNewContext(script, context);
-  return { context, audios, players, sessions };
+  return {
+    context, audios, players, sessions, sent,
+    /** Runs the timers that are waiting now, not the ones they set. */
+    async tick(ms) {
+      const due = timers.filter(t => ms === undefined || t.ms === ms);
+      for (const t of due) timers.splice(timers.indexOf(t), 1);
+      for (const t of due) t.fn();
+      await flush();
+    },
+    interrupted: () => sent.filter(e => e.type === 'interrupted').map(e => e.why),
+  };
 }
 
 for (const mode of ['hls', 'fairplay', 'fairplay on iOS']) {
@@ -188,4 +201,89 @@ test('iOS: the playlist address names the generation, other platforms keep the p
     await h.context.emePlayNativeFps(7, '0123456789abcdef', false, 1, 0);
     assert.equal(h.audios.at(-1).src, ios ? '/audio.m3u8?gen=7' : '/audio.m3u8');
   }
+});
+
+const iosPlaying = async () => {
+  const h = harness({ ios: true });
+  await h.context.emePlayNativeFps(1, '0123456789abcdef', true, 1);
+  await flush();
+  return { h, a: h.audios.at(-1) };
+};
+
+test('iOS: a pause by the system is reported, one by the listener is not', async () => {
+  const { h, a } = await iosPlaying();
+  h.context.emePause(1, 2);
+  assert.deepEqual(h.interrupted(), []);
+  h.context.emeResume(1, 3);
+  await flush();
+  a.pause();
+  assert.deepEqual(h.interrupted(), ['paused']);
+  // The song had started, so the page doesn't start it again by itself
+  const calls = a.playCalls;
+  for (const ms of [700, 1500, 3000]) await h.tick(ms);
+  assert.equal(a.playCalls, calls);
+  h.context.emeRecover(1);
+  await flush();
+  assert.equal(a.paused, false);
+});
+
+test('iOS: recovering respects a pause, a stop and a new song', async () => {
+  const { h, a } = await iosPlaying();
+  a.pause();
+  h.context.emePause(1, 2);
+  const calls = a.playCalls;
+  h.context.emeRecover(1);
+  await h.context.emePlayNativeFps(2, '0123456789abcdef', false, 3);
+  h.context.emeRecover(1);
+  h.context.emeRecover(2);
+  assert.equal(a.playCalls, calls);
+});
+
+test('iOS: the end of a song is no interruption', async () => {
+  const { h, a } = await iosPlaying();
+  a.ended = true;
+  a.pause();
+  assert.deepEqual(h.interrupted(), []);
+});
+
+test('iOS: an ignored play() is asked again, then reported', async () => {
+  const h = harness({ ios: true });
+  await h.context.emePlayNativeFps(1, '0123456789abcdef', false, 1);
+  const a = h.audios.at(-1);
+  a.ignorePlay = true;
+  h.context.emeResume(1, 2);
+  await h.tick(700);
+  assert.equal(a.playCalls, 2);
+  a.ignorePlay = false;
+  await h.tick(1500);
+  assert.equal(a.playCalls, 3);
+  assert.equal(a.paused, false);
+  await h.tick(3000);
+  assert.deepEqual(h.interrupted(), []);
+
+  a.pause = function () { this.paused = true; };
+  h.context.emePause(1, 3);
+  a.ignorePlay = true;
+  h.context.emeResume(1, 4);
+  for (const ms of [700, 1500, 3000]) await h.tick(ms);
+  assert.deepEqual(h.interrupted(), ['play-ignored']);
+});
+
+test('iOS: pausing ends the retries of an ignored play()', async () => {
+  const h = harness({ ios: true });
+  await h.context.emePlayNativeFps(1, '0123456789abcdef', false, 1);
+  const a = h.audios.at(-1);
+  a.ignorePlay = true;
+  h.context.emeResume(1, 2);
+  h.context.emePause(1, 3);
+  for (const ms of [700, 1500, 3000]) await h.tick(ms);
+  assert.equal(a.playCalls, 1);
+  assert.deepEqual(h.interrupted(), []);
+});
+
+test('other platforms do not watch for the iOS pauses', async () => {
+  const h = harness();
+  await h.context.emePlayNativeFps(1, '0123456789abcdef', true, 1);
+  h.audios.at(-1).pause();
+  assert.deepEqual(h.interrupted(), []);
 });
