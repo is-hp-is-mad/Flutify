@@ -37,6 +37,7 @@ class TvLoginView extends StatelessWidget {
       (a) => a.failure,
     );
     return TvScreen(
+      inRows: true,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           TvMetrics.side,

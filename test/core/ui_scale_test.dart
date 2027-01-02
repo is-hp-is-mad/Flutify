@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:flutify_app/core/platform/tv_mode.dart';
 import 'package:flutify_app/core/render/ui_scale.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -69,6 +70,39 @@ void main() {
       ),
     );
   }
+
+  testWidgets('a TV has the same layout at any pixel density', (tester) async {
+    TvMode.debugSet(active: true);
+    addTearDown(() => TvMode.debugSet(active: false));
+    late Size layout;
+    for (final (width, height, density) in const [
+      (1920.0, 1080.0, 2.0),
+      (1920.0, 1080.0, 1.0),
+      (1280.0, 720.0, 1.33),
+      (3840.0, 2160.0, 4.0),
+      (3840.0, 2160.0, 2.0),
+    ]) {
+      await window(tester, Size(width, height), density);
+      await tester.pumpWidget(
+        UiScaleMedia(
+          child: Builder(
+            builder: (context) {
+              layout = MediaQuery.sizeOf(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      UiScale.refresh();
+      await tester.pump();
+      expect(layout.width, closeTo(960, 1), reason: '$width at $density');
+      expect(layout.height, closeTo(540, 1), reason: '$width at $density');
+    }
+    // As large as its pages allow
+    UiScale.preference = 2;
+    await tester.pump();
+    expect(layout.width, closeTo(770, 1));
+  });
 
   group('automatic', () {
     double automatic(double w, double h, {bool touch = true}) =>

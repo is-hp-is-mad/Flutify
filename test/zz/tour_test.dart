@@ -117,7 +117,7 @@ void main() {
     await app.key(right, 2);
     await app.open();
     await shot(tester, 'ownplaylist');
-    await app.key(down, 2);
+    await app.key(down, 3);
     await app.open();
     await shot(tester, 'playlistmore');
     await app.open();

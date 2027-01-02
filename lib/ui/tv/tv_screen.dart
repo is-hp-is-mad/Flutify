@@ -27,12 +27,17 @@ class TvScreen extends StatefulWidget {
 
   /// See-through pages (menus) keep the page below visible.
   final bool transparent;
+
+  /// The zones of all columns are in the same rows: left and right stay in
+  /// one instead of going to what was used last.
+  final bool inRows;
   final Widget child;
 
   const TvScreen({
     super.key,
     this.tint,
     this.transparent = false,
+    this.inRows = false,
     required this.child,
   });
 
@@ -169,7 +174,9 @@ class TvScreenState extends State<TvScreen> {
           for (final z in open)
             if (z.widget.column == columns.first) z,
         ];
-        final last = _lastInColumn[columns.first];
+        final last = widget.inRows
+            ? there.where((z) => z.widget.row == zone.widget.row).firstOrNull
+            : _lastInColumn[columns.first];
         if (last != null && there.contains(last)) {
           next = last;
         } else {

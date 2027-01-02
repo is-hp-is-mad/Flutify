@@ -123,7 +123,7 @@ class FlutifyDialog extends StatelessWidget {
         : const EdgeInsets.symmetric(horizontal: 40, vertical: 24);
     // Same as the Material [Dialog]: make room for the soft keyboard so text
     // fields aren't hidden behind it.
-    return AnimatedPadding(
+    final dialog = AnimatedPadding(
       padding: MediaQuery.viewInsetsOf(context) + inset,
       duration: const Duration(milliseconds: 100),
       curve: Curves.decelerate,
@@ -141,6 +141,13 @@ class FlutifyDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!TvMode.isActive) return dialog;
+    // Read from the sofa
+    return MediaQuery.withClampedTextScaling(
+      minScaleFactor: 1.2,
+      maxScaleFactor: 1.35,
+      child: dialog,
     );
   }
 

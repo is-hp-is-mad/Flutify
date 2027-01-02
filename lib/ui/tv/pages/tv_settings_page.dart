@@ -164,8 +164,8 @@ class TvSettingsCategoryPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     resizeToAvoidBottomInset: true,
     body: MediaQuery.withClampedTextScaling(
-      minScaleFactor: 1.1,
-      maxScaleFactor: 1.25,
+      minScaleFactor: 1.2,
+      maxScaleFactor: 1.35,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
