@@ -662,27 +662,6 @@ void main() {
     expectOn(tester, 'a0');
   });
 
-  testWidgets('the mouse that follows the frame shows hover buttons', (
-    tester,
-  ) async {
-    await pumpApp(
-      tester,
-      Scaffold(
-        body: ListView(
-          children: [
-            for (var i = 0; i < 3; i++)
-              _HoverRow(name: 'row $i', onMore: () => log.add('more $i')),
-          ],
-        ),
-      ),
-    );
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
-    await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.select);
-    expect(log, ['more 1']);
-  });
-
   testWidgets('without a TV nothing changes', (tester) async {
     TvMode.debugSet(active: false);
     await pumpApp(tester, shell());
@@ -693,42 +672,6 @@ void main() {
     expect(keys.log, isEmpty);
     expect(log, isEmpty);
   });
-}
-
-class _HoverRow extends StatefulWidget {
-  final String name;
-  final VoidCallback onMore;
-
-  const _HoverRow({required this.name, required this.onMore});
-
-  @override
-  State<_HoverRow> createState() => _HoverRowState();
-}
-
-class _HoverRowState extends State<_HoverRow> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => setState(() => _hovered = true),
-    onExit: (_) => setState(() => _hovered = false),
-    child: InkWell(
-      onTap: () {},
-      child: SizedBox(
-        height: 56,
-        child: Row(
-          children: [
-            Expanded(child: Text(widget.name)),
-            if (_hovered)
-              IconButton(
-                icon: const Icon(Icons.more_horiz),
-                onPressed: widget.onMore,
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _Page extends PlatformViewController {

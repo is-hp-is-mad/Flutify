@@ -6,6 +6,7 @@ import 'package:material_3_expressive/material_3_expressive.dart'
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/platform/tv_mode.dart';
 import '../../l10n/l10n.dart';
 import '../../models/update_release.dart';
 import '../../services/updates/update_service.dart';
@@ -213,6 +214,15 @@ class _UpdatePromptBindingState extends State<UpdatePromptBinding>
       }
       final l = context.l10n;
       final ready = service.status == UpdateStatus.ready;
+      if (TvMode.isActive) {
+        // Its button can't be reached there
+        AppToast.show(
+          context,
+          l.tvUpdateAvailable(service.release!.tag),
+          duration: const Duration(seconds: 10),
+        );
+        return;
+      }
       if (context.tokens.hyperMaterial || context.tokens.useNativeGlass) {
         AppToast.show(
           context,

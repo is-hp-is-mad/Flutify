@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../shell/shell_breakpoints.dart';
 import '../widgets/settings_section.dart';
@@ -11,6 +12,7 @@ class ShortcutsSection extends StatelessWidget {
   const ShortcutsSection({super.key});
 
   static bool available(BuildContext context) =>
+      !TvMode.isActive &&
       ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
 
   @override

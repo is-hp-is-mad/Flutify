@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../theme/flutify_tokens.dart';
+import '../../../tv/tv_menu.dart';
 import '../../../widgets/app_switch.dart';
 import 'settings_menu_field.dart';
 
@@ -117,8 +119,106 @@ class SettingsTile extends StatelessWidget {
   static const double wideBreakpoint = 460;
   static const double _wideControlMaxWidth = 300;
 
+  /// On a TV a row is one thing to go to, and OK does what it is for: a list
+  /// of values opens beside it.
+  Widget _buildTv(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final choice = switch ((below, trailing)) {
+      (final SettingsChoice c, _) || (_, final SettingsChoice c) => c,
+      _ => null,
+    };
+    final pick = choice?.onChosen;
+    final onTap = choice == null
+        ? this.onTap
+        : pick == null
+        ? null
+        : () async {
+            final picked = await showTvMenu<int>(
+              context,
+              title: title,
+              subtitle: subtitle ?? '',
+              items: [
+                for (final (i, label) in choice.choices.indexed)
+                  TvMenuItem(i, label, selected: i == choice.chosen),
+              ],
+            );
+            if (picked != null) pick(picked);
+          };
+    final value = choice == null || choice.chosen < 0
+        ? null
+        : choice.choices[choice.chosen];
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 16)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (value != null) ...[
+                const SizedBox(width: 16),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: colors.onSurfaceVariant,
+                ),
+              ] else if (trailing != null) ...[
+                const SizedBox(width: 16),
+                trailing!,
+              ],
+            ],
+          ),
+          if (below != null && choice == null) ...[
+            const SizedBox(height: 10),
+            below!,
+          ],
+        ],
+      ),
+    );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (TvMode.isActive) return _buildTv(context);
     final theme = Theme.of(context);
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,7 +346,11 @@ class SettingsSwitchTile extends StatelessWidget {
         onTap: () => onChanged(!value),
         trailing: Semantics(
           toggled: value,
-          child: AppSwitch(value: value, onChanged: onChanged),
+          child: IgnorePointer(
+            // The row is what the remote control goes to
+            ignoring: TvMode.isActive,
+            child: AppSwitch(value: value, onChanged: onChanged),
+          ),
         ),
       ),
     );

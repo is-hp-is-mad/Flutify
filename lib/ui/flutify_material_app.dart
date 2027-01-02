@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../core/debug_toggles.dart';
 import '../core/perf_flags.dart';
 import '../core/platform/flutify_platform.dart';
+import '../core/platform/tv_mode.dart';
 import '../core/render/frame_rate_binding.dart';
 import '../core/render/ui_scale.dart';
 import '../l10n/app_locale.dart';
@@ -91,6 +93,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
     LinuxScaleService.ensureInitialized();
     UiScale.system = LinuxScaleService.scale.value;
     _syncUiScale();
+    TvMode.active.addListener(_onTv);
     final automation = widget.automation;
     if (automation != null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -101,12 +104,45 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
 
   @override
   void dispose() {
+    TvMode.active.removeListener(_onTv);
     _appearance.removeListener(_syncUiScale);
     LinuxScaleService.scale.removeListener(_onSystemScale);
     super.dispose();
   }
 
   void _syncUiScale() => UiScale.preference = _appearance.settings.uiScale;
+
+  Expando<ThemeData> _tvThemes = Expando('tvTheme');
+  Size _tvThemesFor = Size.zero;
+
+  /// On a TV, toasts are small and at the top: the buttons of the player are
+  /// at the bottom.
+  ThemeData _theme(AppearanceProvider appearance, Brightness mode) {
+    final base = appearance.theme(mode);
+    if (!TvMode.isActive) return base;
+    final view = View.of(context);
+    final size = view.physicalSize / view.devicePixelRatio / UiScale.value;
+    if (size != _tvThemesFor) {
+      _tvThemesFor = size;
+      _tvThemes = Expando('tvTheme');
+    }
+    return _tvThemes[base] ??= base.copyWith(
+      snackBarTheme: base.snackBarTheme.copyWith(
+        insetPadding: EdgeInsets.fromLTRB(
+          math.max(0, size.width / 2 - 240),
+          0,
+          math.max(0, size.width / 2 - 240),
+          math.max(0, size.height - 110),
+        ),
+      ),
+    );
+  }
+
+  /// Its own size, theme and pages.
+  void _onTv() {
+    UiScale.refresh();
+    setState(() {});
+  }
 
   void _onSystemScale() {
     UiScale.system = LinuxScaleService.scale.value;
@@ -148,15 +184,16 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
       title: 'Flutify',
       debugShowCheckedModeBanner: false,
       showPerformanceOverlay: PerfFlags.overlay,
-      scrollBehavior: settings.glassMaterial == GlassMaterial.hyper
+      scrollBehavior:
+          settings.glassMaterial == GlassMaterial.hyper && !TvMode.isActive
           ? const HyperScrollBehavior()
           : const MaterialScrollBehavior(),
       locale: AppLocale.localeFor(language),
       supportedLocales: AppLocale.supportedLocales,
       localizationsDelegates: AppLocale.delegates,
-      themeMode: settings.themeMode,
-      darkTheme: appearance.theme(Brightness.dark),
-      theme: appearance.theme(Brightness.light),
+      themeMode: AppearanceProvider.modeOf(settings),
+      darkTheme: _theme(appearance, Brightness.dark),
+      theme: _theme(appearance, Brightness.light),
       themeAnimationDuration: Duration.zero,
       navigatorObservers: _navigatorObservers,
       builder: (context, child) {
@@ -182,6 +219,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
                     disableAnimations:
                         media.disableAnimations ||
                         settings.reduceMotion ||
+                        appearance.lowPerformance ||
                         motionOff,
                   ),
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -217,7 +255,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
         child: PlaylistSyncPromptBinding(
           child: SuperScreenDisplayPrompt(
             child: OhosFeaturesBinding(
-              child: widget.showOnboarding
+              child: widget.showOnboarding && !TvMode.isActive
                   ? const OnboardingPromptBinding(child: MainShell())
                   : const MainShell(),
             ),

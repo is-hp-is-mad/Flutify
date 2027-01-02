@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../platform/flutify_platform.dart';
+import '../platform/tv_mode.dart';
 
 /// Size of the whole interface: text, icons, covers and spacing together
 /// (settings "Interface size").
@@ -44,6 +45,7 @@ abstract final class UiScale {
   static final ValueNotifier<double> _factor = ValueNotifier(1);
   static double _preference = auto;
   static double _system = 1;
+  static double _base = 1;
   static double _limit = double.infinity;
   static double _automatic = 1;
 
@@ -72,7 +74,7 @@ abstract final class UiScale {
 
   /// The largest setting that still has an effect in this window.
   static double get largestUseful {
-    final fits = _limit / _system;
+    final fits = _limit / (_system * _base);
     if (fits >= max) return max;
     return math.max(1, (fits / step + 1e-6).floor() * step);
   }
@@ -106,6 +108,22 @@ abstract final class UiScale {
     );
   }
 
+  /// The interface of a TV is made for this size. TVs say they have it, but
+  /// boxes come with any pixel density, and things would be tiny or huge.
+  static const Size _tvLayout = Size(960, 540);
+
+  /// As far as its pages still fit.
+  static const Size _smallestTvLayout = Size(770, 432);
+
+  /// Looks at the display again, after it turned out to be a TV.
+  static void refresh() => _update();
+
+  /// What makes a TV of [size] logical pixels have the intended size. The
+  /// setting comes on top of it.
+  @visibleForTesting
+  static double tvBaseFor(Size size) =>
+      math.min(size.width / _tvLayout.width, size.height / _tvLayout.height);
+
   /// Without the binding nothing scales what is drawn, so the factor stays 1
   /// (most widget tests, the lyrics on another display).
   static void _update() {
@@ -124,15 +142,25 @@ abstract final class UiScale {
     final window = view.physicalSize / view.devicePixelRatio;
     // Started in the background: there is no window yet
     if (window.isEmpty) return false;
-    _limit = limitFor(window);
-    _automatic = automaticFor(
-      _displayOf(view) ?? window,
-      touchSystem:
-          defaultTargetPlatform == TargetPlatform.android ||
-          FlutifyPlatform.isOhos,
-    );
+    if (TvMode.isActive) {
+      _base = tvBaseFor(window);
+      _limit = math.min(
+        window.width / _smallestTvLayout.width,
+        window.height / _smallestTvLayout.height,
+      );
+      _automatic = 1;
+    } else {
+      _base = 1;
+      _limit = limitFor(window);
+      _automatic = automaticFor(
+        _displayOf(view) ?? window,
+        touchSystem:
+            defaultTargetPlatform == TargetPlatform.android ||
+            FlutifyPlatform.isOhos,
+      );
+    }
     final chosen = _preference == auto ? _automatic : _preference;
-    final next = math.min(chosen * _system, _limit);
+    final next = math.min(chosen * _system * _base, _limit);
     if (next == _factor.value) return false;
     _factor.value = next;
     return true;

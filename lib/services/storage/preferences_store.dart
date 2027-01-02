@@ -12,6 +12,7 @@ class PreferencesStore {
   static const String _keyAppearance = 'ui_appearance';
   static const String _keyPreferences = 'app_prefs';
   static const String _keyLastTab = 'ui_last_tab';
+  static const String _keyTvTooSlow = 'tv_too_slow';
   static const String _keyWindowBounds = 'ui_window_bounds';
   static const String _keyIconMenuRecents = 'icon_menu_recents';
 
@@ -59,6 +60,10 @@ class PreferencesStore {
 
   int get lastTab => _prefs.getInt(_keyLastTab) ?? 0;
   Future<bool> setLastTab(int value) => _prefs.setInt(_keyLastTab, value);
+
+  /// This TV was found to be too slow for the full interface.
+  bool get tvTooSlow => _prefs.getBool(_keyTvTooSlow) ?? false;
+  Future<bool> setTvTooSlow(bool value) => _prefs.setBool(_keyTvTooSlow, value);
 
   String get windowBoundsJson => _prefs.getString(_keyWindowBounds) ?? '';
   Future<bool> setWindowBoundsJson(String value) =>

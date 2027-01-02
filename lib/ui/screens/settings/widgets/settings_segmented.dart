@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HySegmented;
 
 import '../../../../theme/flutify_tokens.dart';
+import 'settings_menu_field.dart';
 
 /// iOS-style segmented control: a recessed track + a raised sliding thumb.
 ///
 /// Options are equal width; switching slides the thumb smoothly to its target
 /// (it jumps straight there under reduced motion).
-class SettingsSegmented<T> extends StatelessWidget {
+class SettingsSegmented<T> extends StatelessWidget implements SettingsChoice {
   final List<T> values;
   final String Function(T value) labelOf;
   final T selected;
@@ -20,6 +21,16 @@ class SettingsSegmented<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
   });
+
+  @override
+  List<String> get choices => [for (final value in values) labelOf(value)];
+
+  @override
+  int get chosen => values.indexOf(selected);
+
+  @override
+  ValueChanged<int> get onChosen =>
+      (i) => onChanged(values[i]);
 
   static const double _height = 36;
   static const double _inset = 3;

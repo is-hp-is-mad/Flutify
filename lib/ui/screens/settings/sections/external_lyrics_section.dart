@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
@@ -21,7 +22,9 @@ import '../widgets/settings_section.dart';
 class ExternalLyricsSection extends StatefulWidget {
   const ExternalLyricsSection({super.key});
 
-  static bool available(BuildContext context) => _controlsOf(context) != null;
+  /// For the car and the phone's status bar: nothing of it is on a TV.
+  static bool available(BuildContext context) =>
+      !TvMode.isActive && _controlsOf(context) != null;
 
   /// Name of the group: iOS has nothing for cars here.
   static String title(BuildContext context) =>
@@ -81,6 +84,7 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
 
   @override
   Widget build(BuildContext context) {
+    if (TvMode.isActive) return const SizedBox.shrink();
     final controls = _controls;
     if (controls == null) return const SizedBox.shrink();
     final l10n = context.l10n;

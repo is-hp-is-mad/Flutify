@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/platform/flutify_platform.dart';
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../services/widget/widget_bridge.dart';
 import '../../../widgets/toast/app_toast.dart';
@@ -19,7 +20,7 @@ class HomeWidgetsSection extends StatelessWidget {
   const HomeWidgetsSection({super.key});
 
   static bool available(BuildContext context) =>
-      _bridge(context)?.canPin ?? false;
+      !TvMode.isActive && (_bridge(context)?.canPin ?? false);
 
   /// The name of the group: HarmonyOS calls its widgets cards.
   static String title(AppLocalizations l10n) => FlutifyPlatform.isOhos
@@ -37,7 +38,7 @@ class HomeWidgetsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bridge = _bridge(context);
-    if (bridge == null) return const SizedBox.shrink();
+    if (bridge == null || TvMode.isActive) return const SizedBox.shrink();
     final l10n = context.l10n;
     // Other sizes than on Android, and another way to find them
     final cards = FlutifyPlatform.isOhos;

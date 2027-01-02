@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/platform/tv_performance.dart';
 import '../../core/render/clip_safe_fill.dart';
 
 /// Shared image widget for covers / avatars.
@@ -74,7 +77,7 @@ class CoverImage extends StatelessWidget {
     // at transparent while the old image is removed immediately, leaving only
     // the dark placeholder after a track change. Show the new image directly
     // while paused.
-    final fadeIn = TickerMode.valuesOf(context).enabled
+    final fadeIn = TickerMode.valuesOf(context).enabled && !TvPerformance.isLow
         ? const Duration(milliseconds: 150)
         : Duration.zero;
 
@@ -83,11 +86,12 @@ class CoverImage extends StatelessWidget {
     // scaling a 640px original to 1000+ physical pixels) look noticeably
     // blurry, so use bicubic sampling. Thumbnails and shrinking animations use
     // medium with hardware mipmaps to avoid jaggies and blur.
-    final effectiveQuality =
-        filterQuality ??
-        ((logicalWidth == null || logicalWidth >= 160)
-            ? FilterQuality.high
-            : FilterQuality.medium);
+    final effectiveQuality = TvPerformance.isLow
+        ? FilterQuality.low
+        : filterQuality ??
+              ((logicalWidth == null || logicalWidth >= 160)
+                  ? FilterQuality.high
+                  : FilterQuality.medium);
 
     return CachedNetworkImage(
       imageUrl: url,
@@ -107,6 +111,13 @@ class CoverImage extends StatelessWidget {
   /// keeping all the detail and letting the album page, cover flights and the
   /// player screen hit the same memory cache without decoding again.
   int? _cacheWidth(BuildContext context, double? logicalWidth) {
+    if (TvPerformance.isLow) {
+      // Exactly what is needed, and for a full HD picture at most
+      final px =
+          (logicalWidth ?? 320) *
+          math.min(MediaQuery.devicePixelRatioOf(context), 2);
+      return math.min(((px / 64).ceil() * 64), 640);
+    }
     if (logicalWidth == null || logicalWidth <= 0 || logicalWidth >= 240) {
       return null;
     }

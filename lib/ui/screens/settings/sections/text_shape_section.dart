@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../core/render/ui_scale.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
@@ -111,31 +112,32 @@ class _TextShapeSectionState extends State<TextShapeSection> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
           child: preview,
         ),
-        SettingsTile(
-          title: l10n.settingsCornerStyle,
-          below: SettingsMenuField<CornerStyle>(
-            buttonKey: const ValueKey('corner-style'),
-            semanticLabel: l10n.settingsCornerStyle,
-            iconWidget: const RoundedCornerIcon(),
-            value: settings.cornerStyle,
-            options: [
-              SettingsMenuOption(
-                value: CornerStyle.rounded,
-                label: l10n.settingsCornerRounded,
-              ),
-              SettingsMenuOption(
-                value: CornerStyle.standard,
-                label: l10n.settingsCornerStandard,
-              ),
-              SettingsMenuOption(
-                value: CornerStyle.square,
-                label: l10n.settingsCornerSquare,
-              ),
-            ],
-            onChanged: (style) =>
-                provider.update(settings.copyWith(cornerStyle: style)),
+        if (!TvMode.isActive)
+          SettingsTile(
+            title: l10n.settingsCornerStyle,
+            below: SettingsMenuField<CornerStyle>(
+              buttonKey: const ValueKey('corner-style'),
+              semanticLabel: l10n.settingsCornerStyle,
+              iconWidget: const RoundedCornerIcon(),
+              value: settings.cornerStyle,
+              options: [
+                SettingsMenuOption(
+                  value: CornerStyle.rounded,
+                  label: l10n.settingsCornerRounded,
+                ),
+                SettingsMenuOption(
+                  value: CornerStyle.standard,
+                  label: l10n.settingsCornerStandard,
+                ),
+                SettingsMenuOption(
+                  value: CornerStyle.square,
+                  label: l10n.settingsCornerSquare,
+                ),
+              ],
+              onChanged: (style) =>
+                  provider.update(settings.copyWith(cornerStyle: style)),
+            ),
           ),
-        ),
       ],
     );
   }

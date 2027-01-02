@@ -2470,6 +2470,100 @@ class AppLocalizationsEn extends AppLocalizations {
       'Login wasn’t finished. You can try again';
 
   @override
+  String get tvBackAgain => 'Press Back again to leave';
+
+  @override
+  String get tvOpen => 'Open';
+
+  @override
+  String get tvMore => 'More';
+
+  @override
+  String get tvRefresh => 'Refresh';
+
+  @override
+  String get tvSaved => 'In Your Library';
+
+  @override
+  String get tvUnfollow => 'Unfollow';
+
+  @override
+  String get tvShufflePlay => 'Shuffle play';
+
+  @override
+  String get tvRemoveFromPlaylist => 'Remove from this playlist';
+
+  @override
+  String get tvHoldForMore => 'Hold OK on a song for more';
+
+  @override
+  String get tvShareHint => 'Scan it with your phone to open or share it there';
+
+  @override
+  String get tvDownloadSong => 'Download this song';
+
+  @override
+  String get tvDownloadLyrics => 'Download lyrics';
+
+  @override
+  String get tvMoveFirst => 'Move to the top';
+
+  @override
+  String get tvMoveUp => 'Move up';
+
+  @override
+  String get tvMoveDown => 'Move down';
+
+  @override
+  String get tvPlayWhole => 'Play the full song';
+
+  @override
+  String get tvLoginWebHere => 'Log in on this TV (web)';
+
+  @override
+  String get tvLoginDesktopHere => 'Log in on this TV (Desktop)';
+
+  @override
+  String get tvLoginNewCode => 'New code';
+
+  @override
+  String get tvPairStepScan =>
+      'Scan this code with your phone, or open spotify.com/pair in a browser';
+
+  @override
+  String get tvPairStepConfirm =>
+      'Log in to Spotify and check that the code matches this one';
+
+  @override
+  String get tvPairNote =>
+      'The phone doesn’t need Flutify. The TV logs in by itself once you confirm.';
+
+  @override
+  String get tvLyricsSourceOrderSubtitle =>
+      'Press OK on a source to move it; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.';
+
+  @override
+  String tvUpdateAvailable(String version) {
+    return '$version is available under Settings → App info';
+  }
+
+  @override
+  String get tvLowPerformance => 'Low performance mode';
+
+  @override
+  String get tvLowPerformanceSubtitle =>
+      'Turns off animations, moving covers and word-by-word lyrics and uses smaller pictures, so the remote responds faster';
+
+  @override
+  String get tvLowPerformanceAutoOn => 'Automatic (on)';
+
+  @override
+  String get tvLowPerformanceAutoOff => 'Automatic (off)';
+
+  @override
+  String get tvLowPerformanceOn => 'On';
+
+  @override
   String get tvLoginTitle => 'Log in with your phone';
 
   @override
@@ -2478,6 +2572,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tvLoginAction => 'Scan a code';
+
+  @override
+  String get tvLoginDesktopPair => 'Pair with your phone';
 
   @override
   String get tvLoginStepScan =>
@@ -2539,6 +2636,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountModeDesktop => 'Logged in with the Desktop API';
+
+  @override
+  String get accountModeDesktopPlayback =>
+      'Playback and your library use this login. Nothing else needs authorizing.';
 
   @override
   String get playbackErrorDesktopSession =>

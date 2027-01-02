@@ -57,6 +57,9 @@ enum AccentPreset {
   const AccentPreset(this.color);
 }
 
+/// The low performance mode of TVs: decided by the device, or by hand.
+enum TvLowPerformance { auto, on, off }
+
 /// The user's appearance preferences (immutable, persisted as JSON).
 ///
 /// Numeric preferences are all normalized to 0~1 and converted by the theme
@@ -106,6 +109,10 @@ class AppearanceSettings {
   /// Lyrics scrolling, blur and current-line effects are all kept.
   final bool powerSaving;
 
+  /// The same and more on a TV, where it is there for slow chips and not for
+  /// the battery: see `AppearanceProvider.lowPerformance`.
+  final TvLowPerformance tvLowPerformance;
+
   /// Window-wide frame rate cap (fps); 0 = follow the display refresh rate.
   /// Animations still advance in real time, just with fewer frames.
   final int frameRateLimit;
@@ -134,6 +141,7 @@ class AppearanceSettings {
     this.reduceMotion = false,
     this.collapseMiniPlayer = true,
     this.powerSaving = false,
+    this.tvLowPerformance = TvLowPerformance.auto,
     this.frameRateLimit = 0,
     this.increaseContrast = false,
   });
@@ -154,6 +162,7 @@ class AppearanceSettings {
     bool? reduceMotion,
     bool? collapseMiniPlayer,
     bool? powerSaving,
+    TvLowPerformance? tvLowPerformance,
     int? frameRateLimit,
     bool? increaseContrast,
   }) {
@@ -171,6 +180,7 @@ class AppearanceSettings {
       reduceMotion: reduceMotion ?? this.reduceMotion,
       collapseMiniPlayer: collapseMiniPlayer ?? this.collapseMiniPlayer,
       powerSaving: powerSaving ?? this.powerSaving,
+      tvLowPerformance: tvLowPerformance ?? this.tvLowPerformance,
       frameRateLimit: frameRateLimit ?? this.frameRateLimit,
       increaseContrast: increaseContrast ?? this.increaseContrast,
     );
@@ -190,6 +200,7 @@ class AppearanceSettings {
     'reduceMotion': reduceMotion,
     'collapseMiniPlayer': collapseMiniPlayer,
     'powerSaving': powerSaving,
+    'tvLowPerformance': tvLowPerformance.name,
     'frameRateLimit': frameRateLimit,
     'increaseContrast': increaseContrast,
   };
@@ -239,6 +250,11 @@ class AppearanceSettings {
       powerSaving: json['powerSaving'] is bool
           ? json['powerSaving'] as bool
           : d.powerSaving,
+      tvLowPerformance: pick(
+        TvLowPerformance.values,
+        json['tvLowPerformance'],
+        d.tvLowPerformance,
+      ),
       increaseContrast: json['increaseContrast'] is bool
           ? json['increaseContrast'] as bool
           : d.increaseContrast,
@@ -269,6 +285,7 @@ class AppearanceSettings {
       other.reduceMotion == reduceMotion &&
       other.collapseMiniPlayer == collapseMiniPlayer &&
       other.powerSaving == powerSaving &&
+      other.tvLowPerformance == tvLowPerformance &&
       other.frameRateLimit == frameRateLimit &&
       other.increaseContrast == increaseContrast;
 
@@ -287,6 +304,7 @@ class AppearanceSettings {
     reduceMotion,
     collapseMiniPlayer,
     powerSaving,
+    tvLowPerformance,
     frameRateLimit,
     increaseContrast,
   );

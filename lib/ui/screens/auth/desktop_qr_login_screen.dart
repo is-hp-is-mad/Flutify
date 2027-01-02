@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/tv_mode.dart';
+import '../../../core/utils/qr_code.dart';
+import '../../../l10n/l10n.dart';
 import '../../../services/auth/device_authorizer.dart';
 import '../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../services/playplay/playplay_native_ffi.dart';
+import '../../tv/pages/tv_login_page.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/toast/app_toast.dart';
 
@@ -101,12 +105,30 @@ class _DesktopQrLoginScreenState extends State<DesktopQrLoginScreen> {
     }
   }
 
+  /// Drawn by the TV itself and larger: it is scanned from the sofa.
+  Widget _buildTv(BuildContext context, DeviceAuthorizationSession? session) {
+    final l10n = context.l10n;
+    return TvQrSignIn(
+      title: l10n.tvLoginDesktopPair,
+      busy: _loading,
+      qr: session == null
+          ? null
+          : QrCode.encode(session.verificationUriComplete),
+      steps: [l10n.tvPairStepScan, l10n.tvPairStepConfirm],
+      code: session?.userCode ?? '',
+      note: l10n.tvPairNote,
+      error: _error,
+      onRetry: () => unawaited(_start()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final session = _session;
+    if (TvMode.isActive) return _buildTv(context, session);
 
     return Scaffold(
       appBar: AppBar(

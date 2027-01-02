@@ -1,9 +1,11 @@
 package com.flutify.music.flutify_app
 
+import android.app.ActivityManager
 import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Process
 import android.view.KeyEvent
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -35,6 +37,7 @@ object TvPlugin {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isTv" -> result.success(isTv(app))
+                    "hardware" -> result.success(hardware(app))
                     "pointerOnPage" -> {
                         pointerOnPage = call.arguments == true
                         result.success(null)
@@ -46,6 +49,18 @@ object TvPlugin {
 
     fun belongsToFlutter(event: KeyEvent): Boolean =
         pointerOnPage && event.keyCode in remoteKeys
+
+    /** For deciding whether the interface has to go easy on it. */
+    private fun hardware(context: Context): Map<String, Any> {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        return mapOf(
+            "lowRam" to manager.isLowRamDevice,
+            "memoryMb" to (memory.totalMem / (1024 * 1024)).toInt(),
+            "cores" to Runtime.getRuntime().availableProcessors(),
+            "is64Bit" to Process.is64Bit(),
+        )
+    }
 
     private fun isTv(context: Context): Boolean {
         val modes = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager

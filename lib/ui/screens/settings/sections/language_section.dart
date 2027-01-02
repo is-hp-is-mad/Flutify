@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
@@ -102,7 +103,7 @@ class _LanguageSectionState extends State<LanguageSection> {
 
     // Soft glass: the same HyperOS dropdown as the settings page ("current
     // value ⇕" on the right, a tall single-choice list)
-    final hyperField = context.tokens.hyperMaterial
+    final hyperField = context.tokens.hyperMaterial || TvMode.isActive
         ? SettingsMenuField<AppLanguage>(
             buttonKey: const ValueKey('interface-language'),
             semanticLabel: l10n.settingsLanguage,
