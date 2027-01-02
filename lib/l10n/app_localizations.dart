@@ -5402,7 +5402,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsIslandLyricsSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。系统可能不让它在后台更新，那时只显示歌名和进度。'**
+  /// **'播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。App 在后台太久、系统不再接收更新时，只显示歌名。'**
   String get settingsIslandLyricsSubtitle;
 
   /// No description provided for @settingsIslandLyricsBlockedSubtitle.
@@ -5410,6 +5410,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'需要在系统设置里允许 Flutify 使用实时活动。'**
   String get settingsIslandLyricsBlockedSubtitle;
+
+  /// No description provided for @settingsIslandLyricsTransparent.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁屏卡片透明背景'**
+  String get settingsIslandLyricsTransparent;
+
+  /// No description provided for @settingsIslandLyricsTransparentSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'透出壁纸。壁纸太亮或太花时，字可能看不清。'**
+  String get settingsIslandLyricsTransparentSubtitle;
+
+  /// No description provided for @settingsIslandLyricsProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁屏卡片进度条'**
+  String get settingsIslandLyricsProgress;
+
+  /// No description provided for @settingsIslandLyricsProgressSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关掉后，灵动岛展开时也不显示'**
+  String get settingsIslandLyricsProgressSubtitle;
 
   /// No description provided for @liveLyricsChannel.
   ///

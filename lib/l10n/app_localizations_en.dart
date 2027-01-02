@@ -3065,11 +3065,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsIslandLyricsSubtitle =>
-      'Shows the line being sung on the Lock Screen and in the Dynamic Island. Start playing with the app open. iOS may refuse updates in the background; then only the song and progress are shown.';
+      'Shows the line being sung on the Lock Screen and in the Dynamic Island. Start playing with the app open. If iOS stops taking updates after a long time in the background, only the song is shown.';
 
   @override
   String get settingsIslandLyricsBlockedSubtitle =>
       'Allow Live Activities for Flutify in Settings.';
+
+  @override
+  String get settingsIslandLyricsTransparent => 'Clear Lock Screen card';
+
+  @override
+  String get settingsIslandLyricsTransparentSubtitle =>
+      'Lets the wallpaper through. Text can be hard to read on a bright or busy one.';
+
+  @override
+  String get settingsIslandLyricsProgress =>
+      'Progress bar on the Lock Screen card';
+
+  @override
+  String get settingsIslandLyricsProgressSubtitle =>
+      'Turning it off also hides it in the expanded Dynamic Island';
 
   @override
   String get liveLyricsChannel => 'Live lyrics';

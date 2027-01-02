@@ -6,6 +6,7 @@ import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
+import 'package:flutify_app/services/media_controls/multi_media_controls.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,14 @@ class _FakeControls implements SystemMediaControls {
 
   @override
   void dispose() => controller.close();
+}
+
+/// Lyrics next to the system card.
+class _FakeLyrics extends _FakeControls implements PositionFollower {
+  final List<Duration> positions = [];
+
+  @override
+  void followPosition(Duration position) => positions.add(position);
 }
 
 /// Alternative source: manually toggles whether it takes over, and records
@@ -150,6 +159,26 @@ void main() {
     audio.positionController.add(const Duration(seconds: 90));
     expect(controls.playbacks.length, count + 1);
     expect(controls.playbacks.last.position, const Duration(seconds: 90));
+  });
+
+  test('差不到 2 秒的进度不重发状态，但交给歌词', () async {
+    final lyrics = _FakeLyrics();
+    sync.dispose();
+    controls = _FakeControls();
+    sync = MediaControlsSync(playback, MultiMediaControls([controls, lyrics]));
+    await playback.playTrack(a, contextQueue: [a, b]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+    await pumpEventQueue();
+    final sent = controls.playbacks.length;
+    audio.positionController.add(const Duration(milliseconds: 1400));
+    await pumpEventQueue();
+    expect(controls.playbacks, hasLength(sent));
+    expect(lyrics.positions, [const Duration(milliseconds: 1400)]);
+
+    audio.positionController.add(const Duration(seconds: 30));
+    await pumpEventQueue();
+    expect(controls.playbacks.last.position, const Duration(seconds: 30));
+    expect(lyrics.positions, hasLength(1), reason: '拖动进度走重发状态');
   });
 
   test('自动跳过不可播放的曲目后，下一首在播时系统仍显示在播', () async {

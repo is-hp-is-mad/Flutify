@@ -369,6 +369,106 @@ void main() {
       expect(bridge.lives.last, isNull);
     });
 
+    test('iOS gets the whole song once and moves on by itself', () async {
+      await setUpControls(live: LiveLyricsStatus.ready);
+      bridge.keepsLiveLyrics = true;
+      configure(mode: BluetoothLyricsMode.off, live: true);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
+      final sent = bridge.lives.last!;
+      expect(sent.lines!.map((l) => (l.startMs, l.text, l.translation)), [
+        (1000, "I've been reading books of old", ''),
+        (5000, 'The legends and the myths', '传说与神话'),
+      ]);
+      final pieces = sent.lines!.last.chunks;
+      expect(pieces.first.startMs, 5000);
+      expect(pieces.map((c) => c.text).join(' '), 'The legends and the myths');
+      expect(sent.style, LiveLyrics.defaultStyle);
+
+      final count = bridge.lives.length;
+      for (var i = 0; i < 20; i++) {
+        now = now.add(const Duration(milliseconds: 250));
+        controls().followPosition(
+          Duration(milliseconds: 2000 + 250 * (i + 1) - 40),
+        );
+      }
+      await pumpEventQueue();
+      expect(bridge.lives, hasLength(count), reason: '换行由系统自己来，不再逐句下发');
+
+      controls().configure(
+        mode: BluetoothLyricsMode.off,
+        withTranslation: false,
+        extraDevices: const [],
+        flymeStatusBar: false,
+        liveLyrics: true,
+        liveLyricsChannelName: '实时歌词',
+        liveLyricsStyle: (transparent: true, progress: false),
+      );
+      await pumpEventQueue();
+      expect(bridge.lives.last!.style, (transparent: true, progress: false));
+    });
+
+    for (final keeps in [true, false]) {
+      test('a song that starts late takes the lyrics with it '
+          '(${keeps ? 'iOS' : 'Android'})', () async {
+        await setUpControls(live: LiveLyricsStatus.ready);
+        bridge.keepsLiveLyrics = keeps;
+        configure(mode: BluetoothLyricsMode.off, live: true);
+        await controls().setTrack(_track);
+        await controls().setPlayback(_playing(const Duration(seconds: 4)));
+        await pumpEventQueue();
+        // The player says it plays, but is silent for another 1.2 seconds:
+        // less than what makes MediaControlsSync send the state again
+        final start = now.add(const Duration(milliseconds: 1200));
+        for (var i = 0; i < 12; i++) {
+          now = now.add(const Duration(milliseconds: 250));
+          final played = now.difference(start);
+          controls().followPosition(
+            const Duration(seconds: 4) +
+                (played.isNegative ? Duration.zero : played),
+          );
+        }
+        await pumpEventQueue();
+        // 3 seconds later the song is at 5.8 seconds
+        if (keeps) {
+          final live = bridge.lives.last!;
+          final shownNow = live.position + now.difference(live.at);
+          expect(shownNow.inMilliseconds, closeTo(5800, 150));
+        } else {
+          // Stands in for the timer, which runs on the real clock
+          controls().lyricsCached(_track.id);
+          await pumpEventQueue();
+          expect(bridge.lives.last!.line, 'The legends and the myths');
+          expect(
+            bridge.lives.last!.position.inMilliseconds,
+            closeTo(5800, 150),
+          );
+        }
+      });
+    }
+
+    test(
+      'late reports from the background do not hold the lyrics up',
+      () async {
+        await setUpControls(live: LiveLyricsStatus.ready);
+        bridge.keepsLiveLyrics = true;
+        configure(mode: BluetoothLyricsMode.off, live: true);
+        await controls().setTrack(_track);
+        await controls().setPlayback(_playing(Duration.zero));
+        await pumpEventQueue();
+        final count = bridge.lives.length;
+        for (final late in [30, 900, 20, 700, 800, 60, 40, 600]) {
+          now = now.add(const Duration(milliseconds: 250));
+          controls().followPosition(
+            now.difference(DateTime(2026)) - Duration(milliseconds: late),
+          );
+        }
+        await pumpEventQueue();
+        expect(bridge.lives, hasLength(count));
+      },
+    );
+
     test('next song without synced lyrics removes it', () async {
       await setUpControls(live: LiveLyricsStatus.ready);
       configure(mode: BluetoothLyricsMode.off, live: true);

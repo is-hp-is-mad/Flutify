@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
+import '../../../../models/platform_features.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../../../../services/lyric_bridge/lyric_metadata_controls.dart';
@@ -196,6 +197,17 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
                   },
                 ),
         ),
+        if (prefs.platformFeatures.liveLyrics && !controls.hasBluetooth)
+          ValueListenableBuilder(
+            valueListenable: controls.liveLyrics,
+            builder: (context, status, _) => status == LiveLyricsStatus.ready
+                ? _IslandLyricsStyle(
+                    features: prefs.platformFeatures,
+                    onChanged: (v) =>
+                        update((p) => p.copyWith(platformFeatures: v)),
+                  )
+                : const SizedBox.shrink(),
+          ),
         if (prefs.platformFeatures.liveLyrics)
           ValueListenableBuilder(
             valueListenable: controls.liveLyrics,
@@ -212,6 +224,37 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
                   )
                 : const SizedBox.shrink(),
           ),
+      ],
+    );
+  }
+}
+
+/// How the lock screen card of the lyrics looks (iOS).
+class _IslandLyricsStyle extends StatelessWidget {
+  final PlatformFeatures features;
+  final ValueChanged<PlatformFeatures> onChanged;
+
+  const _IslandLyricsStyle({required this.features, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsSwitchTile(
+          title: l10n.settingsIslandLyricsTransparent,
+          subtitle: l10n.settingsIslandLyricsTransparentSubtitle,
+          value: features.liveLyricsTransparent,
+          onChanged: (v) =>
+              onChanged(features.copyWith(liveLyricsTransparent: v)),
+        ),
+        SettingsSwitchTile(
+          title: l10n.settingsIslandLyricsProgress,
+          subtitle: l10n.settingsIslandLyricsProgressSubtitle,
+          value: features.liveLyricsProgress,
+          onChanged: (v) => onChanged(features.copyWith(liveLyricsProgress: v)),
+        ),
       ],
     );
   }

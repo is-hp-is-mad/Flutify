@@ -26,12 +26,20 @@ class PlatformFeatures {
   /// it comes on top of the system's own player.
   final bool liveLyrics;
 
+  /// iOS: the lock screen card of the lyrics lets the wallpaper through.
+  final bool liveLyricsTransparent;
+
+  /// iOS: the lyrics come with a progress bar.
+  final bool liveLyricsProgress;
+
   const PlatformFeatures({
     this.mediaControls = true,
     this.iconMenu = true,
     this.menuBarPlayer = false,
     this.backPreview = true,
     this.liveLyrics = false,
+    this.liveLyricsTransparent = false,
+    this.liveLyricsProgress = true,
   });
 
   static const PlatformFeatures defaults = PlatformFeatures();
@@ -42,12 +50,16 @@ class PlatformFeatures {
     bool? menuBarPlayer,
     bool? backPreview,
     bool? liveLyrics,
+    bool? liveLyricsTransparent,
+    bool? liveLyricsProgress,
   }) => PlatformFeatures(
     mediaControls: mediaControls ?? this.mediaControls,
     iconMenu: iconMenu ?? this.iconMenu,
     menuBarPlayer: menuBarPlayer ?? this.menuBarPlayer,
     backPreview: backPreview ?? this.backPreview,
     liveLyrics: liveLyrics ?? this.liveLyrics,
+    liveLyricsTransparent: liveLyricsTransparent ?? this.liveLyricsTransparent,
+    liveLyricsProgress: liveLyricsProgress ?? this.liveLyricsProgress,
   );
 
   Map<String, Object?> toJson() => {
@@ -56,6 +68,8 @@ class PlatformFeatures {
     'menuBarPlayer': menuBarPlayer,
     'backPreview': backPreview,
     'liveLyrics': liveLyrics,
+    'liveLyricsTransparent': liveLyricsTransparent,
+    'liveLyricsProgress': liveLyricsProgress,
   };
 
   factory PlatformFeatures.fromJson(Object? json) {
@@ -72,6 +86,11 @@ class PlatformFeatures {
       menuBarPlayer: flag('menuBarPlayer', d.menuBarPlayer),
       backPreview: flag('backPreview', d.backPreview),
       liveLyrics: flag('liveLyrics', d.liveLyrics),
+      liveLyricsTransparent: flag(
+        'liveLyricsTransparent',
+        d.liveLyricsTransparent,
+      ),
+      liveLyricsProgress: flag('liveLyricsProgress', d.liveLyricsProgress),
     );
   }
 
@@ -82,7 +101,9 @@ class PlatformFeatures {
       other.iconMenu == iconMenu &&
       other.menuBarPlayer == menuBarPlayer &&
       other.backPreview == backPreview &&
-      other.liveLyrics == liveLyrics;
+      other.liveLyrics == liveLyrics &&
+      other.liveLyricsTransparent == liveLyricsTransparent &&
+      other.liveLyricsProgress == liveLyricsProgress;
 
   @override
   int get hashCode => Object.hash(
@@ -91,5 +112,7 @@ class PlatformFeatures {
     menuBarPlayer,
     backPreview,
     liveLyrics,
+    liveLyricsTransparent,
+    liveLyricsProgress,
   );
 }

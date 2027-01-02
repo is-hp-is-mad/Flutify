@@ -7,7 +7,7 @@ import 'system_media_controls.dart';
 ///
 /// On Windows this is the SMTC media card + taskbar lyrics, which share
 /// MediaControlsSync's local / remote switching and button routing.
-class MultiMediaControls implements SystemMediaControls {
+class MultiMediaControls implements SystemMediaControls, PositionFollower {
   final List<SystemMediaControls> controls;
 
   final StreamController<MediaControlEvent> _events =
@@ -34,6 +34,15 @@ class MultiMediaControls implements SystemMediaControls {
   @override
   Future<void> setPlayback(MediaPlaybackInfo info) =>
       Future.wait([for (final c in controls) c.setPlayback(info)]);
+
+  @override
+  void followPosition(Duration position) {
+    for (final c in controls) {
+      if (c case final PositionFollower follower) {
+        follower.followPosition(position);
+      }
+    }
+  }
 
   @override
   void dispose() {

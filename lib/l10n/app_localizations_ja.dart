@@ -2921,11 +2921,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsIslandLyricsSubtitle =>
-      '歌っている歌詞をロック画面とダイナミックアイランドに表示します。App を開いた状態で再生を始めてください。バックグラウンドでの更新が iOS に拒否された場合は、曲名と再生位置だけを表示します。';
+      '歌っている歌詞をロック画面とダイナミックアイランドに表示します。App を開いた状態で再生を始めてください。バックグラウンドが長く続き、iOS が更新を受け付けなくなると、曲名だけを表示します。';
 
   @override
   String get settingsIslandLyricsBlockedSubtitle =>
       '「設定」で Flutify のライブアクティビティを許可してください。';
+
+  @override
+  String get settingsIslandLyricsTransparent => 'ロック画面のカードを透明にする';
+
+  @override
+  String get settingsIslandLyricsTransparentSubtitle =>
+      '壁紙が透けて見えます。壁紙が明るい、または模様が細かいと、文字が読みにくくなることがあります。';
+
+  @override
+  String get settingsIslandLyricsProgress => 'ロック画面のカードの進行バー';
+
+  @override
+  String get settingsIslandLyricsProgressSubtitle =>
+      'オフにすると、広げたダイナミックアイランドにも表示しません';
 
   @override
   String get liveLyricsChannel => 'ライブ歌詞';

@@ -50,7 +50,8 @@ abstract interface class WatchFeedSource implements MediaSourceOverride {
 ///   diffs);
 /// - Progress: seeks (more than 2 seconds off the time-extrapolated position)
 ///   are sent immediately; on platforms where the system doesn't extrapolate
-///   progress (Windows), it's also sent every [timelineInterval] while playing;
+///   progress (Windows), it's also sent every [timelineInterval] while playing.
+///   Smaller differences only go to a [PositionFollower], such as lyrics;
 /// - The system "play / pause" decides whether to toggle based on the current
 ///   state, so repeated presses don't flip the state the wrong way;
 /// - Switching between this device, [override] and the discovery feed counts as
@@ -263,7 +264,11 @@ class MediaControlsSync {
         controls.needsPeriodicTimeline &&
         last.playing &&
         elapsed >= timelineInterval;
-    if (jumped || periodic) _push(_playbackInfo());
+    if (jumped || periodic) {
+      _push(_playbackInfo());
+    } else if (controls case final PositionFollower follower) {
+      follower.followPosition(position);
+    }
   }
 
   void _push(MediaPlaybackInfo info) {

@@ -76,6 +76,15 @@ class MediaSeekEvent extends MediaControlEvent {
   const MediaSeekEvent(this.position);
 }
 
+/// Controls that run on from the last [SystemMediaControls.setPlayback] and need
+/// to know where the song really is. The system's own card does without: there
+/// a second more or less goes unnoticed, in lyrics it doesn't.
+abstract interface class PositionFollower {
+  /// Called for every position the player reports while it plays. A report may
+  /// reach the app late, so it can be behind the song.
+  void followPosition(Duration position);
+}
+
 /// System media controls: SMTC on Windows (taskbar / lock screen media cards,
 /// keyboard media keys), Now Playing + MPRemoteCommandCenter on macOS (Control
 /// Center / Touch Bar / keyboard media keys), and audio_service on Android /

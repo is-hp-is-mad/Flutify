@@ -2868,11 +2868,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsIslandLyricsSubtitle =>
-      '播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。系统可能不让它在后台更新，那时只显示歌名和进度。';
+      '播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。App 在后台太久、系统不再接收更新时，只显示歌名。';
 
   @override
   String get settingsIslandLyricsBlockedSubtitle =>
       '需要在系统设置里允许 Flutify 使用实时活动。';
+
+  @override
+  String get settingsIslandLyricsTransparent => '锁屏卡片透明背景';
+
+  @override
+  String get settingsIslandLyricsTransparentSubtitle => '透出壁纸。壁纸太亮或太花时，字可能看不清。';
+
+  @override
+  String get settingsIslandLyricsProgress => '锁屏卡片进度条';
+
+  @override
+  String get settingsIslandLyricsProgressSubtitle => '关掉后，灵动岛展开时也不显示';
 
   @override
   String get liveLyricsChannel => '实时歌词';
@@ -6714,11 +6726,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsIslandLyricsSubtitle =>
-      '播放時把正在唱的歌詞顯示在鎖定畫面和動態島上，要在 App 開啟時開始播放。系統可能不讓它在背景更新，那時只顯示歌名和進度。';
+      '播放時把正在唱的歌詞顯示在鎖定畫面和動態島上，要在 App 開啟時開始播放。App 在背景太久、系統不再接收更新時，只顯示歌名。';
 
   @override
   String get settingsIslandLyricsBlockedSubtitle =>
       '需要在系統設定裡允許 Flutify 使用即時動態。';
+
+  @override
+  String get settingsIslandLyricsTransparent => '鎖定畫面卡片透明背景';
+
+  @override
+  String get settingsIslandLyricsTransparentSubtitle =>
+      '透出背景圖片。圖片太亮或太花時，字可能看不清楚。';
+
+  @override
+  String get settingsIslandLyricsProgress => '鎖定畫面卡片進度條';
+
+  @override
+  String get settingsIslandLyricsProgressSubtitle => '關掉後，動態島展開時也不顯示';
 
   @override
   String get liveLyricsChannel => '即時歌詞';

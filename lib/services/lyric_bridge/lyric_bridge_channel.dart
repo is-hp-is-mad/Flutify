@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'lyric_chunks.dart';
+
 /// A connected Bluetooth audio (A2DP) device.
 class BluetoothAudioDevice {
   final String address;
@@ -40,6 +42,28 @@ class BluetoothAudioDevice {
   int get hashCode => Object.hash(address, name, isCar);
 }
 
+/// A line for live lyrics that the system moves through by itself.
+class LiveLyricLine {
+  final int startMs;
+
+  /// Empty while nothing is sung.
+  final String text;
+  final String translation;
+
+  /// [text] in pieces for the Dynamic Island.
+  final List<LyricChunk> chunks;
+
+  const LiveLyricLine({
+    required this.startMs,
+    required this.text,
+    this.translation = '',
+    this.chunks = const [],
+  });
+}
+
+/// How the lock screen card looks (iOS).
+typedef LiveLyricsStyle = ({bool transparent, bool progress});
+
 /// What live lyrics show: a live notification on Android 16+, a Live Activity
 /// (lock screen, Dynamic Island) on iOS 17+.
 class LiveLyrics {
@@ -66,6 +90,12 @@ class LiveLyrics {
   /// When [position] was true.
   final DateTime at;
 
+  /// The whole song where the system moves on to the next line by itself
+  /// ([LyricBridgePlatform.keepsLiveLyrics]), otherwise null. [line],
+  /// [translation] and [chip] are empty then.
+  final List<LiveLyricLine>? lines;
+  final LiveLyricsStyle style;
+
   const LiveLyrics({
     required this.trackId,
     required this.title,
@@ -78,7 +108,14 @@ class LiveLyrics {
     required this.position,
     required this.duration,
     required this.at,
+    this.lines,
+    this.style = defaultStyle,
   });
+
+  static const LiveLyricsStyle defaultStyle = (
+    transparent: false,
+    progress: true,
+  );
 
   /// "Title - artist".
   String get song => artist.isEmpty ? title : '$title - $artist';
@@ -95,7 +132,11 @@ class LiveLyrics {
       other.chip == chip &&
       other.playing == playing &&
       other.duration == duration &&
-      _start.difference(other._start).inMilliseconds.abs() < 1500;
+      identical(other.lines, lines) &&
+      other.style == style &&
+      _start.difference(other._start).inMilliseconds.abs() <
+          // Without lines only the progress bar depends on it
+          (lines == null ? 1500 : 100);
 
   DateTime get _start => at.subtract(position);
 }
@@ -122,7 +163,9 @@ abstract class LyricBridgePlatform {
   bool get hasBluetooth;
 
   /// iOS can't start live lyrics in the background, so they stay while paused
-  /// and for songs without lyrics.
+  /// and for songs without lyrics. It also delays or refuses updates from there,
+  /// so it gets the whole song at once ([LiveLyrics.lines]) and moves from line
+  /// to line by itself.
   bool get keepsLiveLyrics;
 
   Future<LiveLyricsStatus> liveLyricsStatus();
@@ -199,6 +242,20 @@ class MethodChannelLyricBridge implements LyricBridgePlatform {
             'playing': lyrics.playing,
             'positionMs': lyrics.position.inMilliseconds,
             'durationMs': lyrics.duration.inMilliseconds,
+            'transparent': lyrics.style.transparent,
+            'progress': lyrics.style.progress,
+            'lines': ?lyrics.lines
+                ?.map(
+                  (l) => {
+                    'at': l.startMs,
+                    'text': l.text,
+                    'translation': l.translation,
+                    'chunks': [
+                      for (final c in l.chunks) [c.startMs, c.text],
+                    ],
+                  },
+                )
+                .toList(),
           },
   );
 

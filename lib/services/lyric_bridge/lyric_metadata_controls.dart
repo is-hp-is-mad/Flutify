@@ -28,7 +28,7 @@ import 'lyric_chunks.dart';
 /// state are forwarded as usual, and the track info is only rewritten before
 /// being handed to the inner layer when needed. Lyrics come from the same
 /// source as taskbar lyrics ([lyricsLoader]).
-class LyricMetadataControls implements SystemMediaControls {
+class LyricMetadataControls implements SystemMediaControls, PositionFollower {
   final SystemMediaControls _inner;
   final LyricBridgePlatform _platform;
   final DateTime Function() _now;
@@ -57,11 +57,18 @@ class LyricMetadataControls implements SystemMediaControls {
   bool _flymeEnabled = false;
   bool _liveEnabled = false;
   String _liveChannelName = '';
+  LiveLyricsStyle _liveStyle = LiveLyrics.defaultStyle;
 
   MediaTrackInfo? _track;
   MediaPlaybackInfo? _playback;
   DateTime _playbackAt = DateTime.now();
   List<LyricLine>? _lines;
+
+  /// [_lines] for [LyricBridgePlatform.keepsLiveLyrics].
+  List<LiveLyricLine> _liveLines = const [];
+
+  /// How far the last few reported positions were from [_position].
+  final List<Duration> _offsets = [];
   int _generation = 0;
   Timer? _tick;
 
@@ -141,6 +148,7 @@ class LyricMetadataControls implements SystemMediaControls {
     required bool flymeStatusBar,
     bool liveLyrics = false,
     String liveLyricsChannelName = '',
+    LiveLyricsStyle liveLyricsStyle = LiveLyrics.defaultStyle,
   }) {
     final extra = extraDevices.toSet();
     final needLyricsBefore = _needsLyrics;
@@ -149,7 +157,8 @@ class LyricMetadataControls implements SystemMediaControls {
         setEquals(extra, _extraDevices) &&
         flymeStatusBar == _flymeEnabled &&
         liveLyrics == _liveEnabled &&
-        liveLyricsChannelName == _liveChannelName) {
+        liveLyricsChannelName == _liveChannelName &&
+        liveLyricsStyle == _liveStyle) {
       return;
     }
     _mode = mode;
@@ -158,6 +167,7 @@ class LyricMetadataControls implements SystemMediaControls {
     _flymeEnabled = flymeStatusBar;
     _liveEnabled = liveLyrics;
     _liveChannelName = liveLyricsChannelName;
+    _liveStyle = liveLyricsStyle;
     if (!needLyricsBefore && _needsLyrics) _loadLyrics();
     _refresh();
   }
@@ -239,6 +249,7 @@ class LyricMetadataControls implements SystemMediaControls {
     _track = track;
     _generation++;
     _lines = null;
+    _liveLines = const [];
     _loading = false;
     _trackSent = false;
     _loadLyrics();
@@ -249,9 +260,46 @@ class LyricMetadataControls implements SystemMediaControls {
   Future<void> setPlayback(MediaPlaybackInfo info) async {
     _playback = info;
     _playbackAt = _now();
+    _offsets.clear();
     await _inner.setPlayback(info);
     _refresh();
     _repostTicker();
+  }
+
+  /// Lyrics this far off can be noticed.
+  static const Duration _driftTolerance = Duration(milliseconds: 150);
+
+  /// This many reports in a row have to be behind before the lyrics go back:
+  /// the system hands them over late while the app is in the background.
+  static const int _reportsToGoBack = 4;
+
+  /// The song starts a moment after the player says it plays, and may stall for
+  /// less than what makes `MediaControlsSync` send the state again. Without
+  /// this, lyrics that run on from [setPlayback] would be off by that much for
+  /// the rest of the song.
+  @override
+  void followPosition(Duration position) {
+    final info = _playback;
+    if (info == null || !info.playing || info.buffering) return;
+    _offsets.add(position - _position);
+    if (_offsets.length > _reportsToGoBack) _offsets.removeAt(0);
+    // A report can be late but not early: the one furthest ahead is the best
+    final off = _offsets.reduce((a, b) => a > b ? a : b);
+    if (off.abs() < _driftTolerance ||
+        off.isNegative && _offsets.length < _reportsToGoBack) {
+      return;
+    }
+    _playback = MediaPlaybackInfo(
+      playing: info.playing,
+      buffering: info.buffering,
+      position: _position + off,
+      canNext: info.canNext,
+      canPrevious: info.canPrevious,
+      muted: info.muted,
+    );
+    _playbackAt = _now();
+    _offsets.clear();
+    _refresh();
   }
 
   /// audio_service rebuilds the playback notification on every state update,
@@ -323,6 +371,7 @@ class LyricMetadataControls implements SystemMediaControls {
         return;
       }
       _lines = lyrics.lines;
+      _liveLines = _platform.keepsLiveLyrics ? _cutAll(lyrics.lines) : const [];
       _refresh();
     }());
   }
@@ -352,7 +401,12 @@ class LyricMetadataControls implements SystemMediaControls {
     // While playing: refresh again when the next line starts
     final lines = _lines;
     final info = _playback;
-    if (lines == null || info == null || !info.playing || info.buffering) {
+    if (lines == null ||
+        info == null ||
+        !info.playing ||
+        info.buffering ||
+        // The system moves on by itself, and nothing else shows lines there
+        _platform.keepsLiveLyrics) {
       return;
     }
     final posMs = _position.inMilliseconds;
@@ -454,16 +508,19 @@ class LyricMetadataControls implements SystemMediaControls {
         trackId: track.id,
         title: track.title,
         artist: track.artist,
-        line: line?.words.trim() ?? '',
-        translation: line?.translation.trim() ?? '',
-        chip: line == null
+        line: keep ? '' : line?.words.trim() ?? '',
+        translation: keep ? '' : line?.translation.trim() ?? '',
+        chip: keep || line == null
             ? ''
             : _chunks.where((c) => c.startMs <= posMs).lastOrNull?.text ?? '',
         timeout: Duration(milliseconds: (left - posMs).clamp(0, 600000) + 5000),
-        playing: playing,
+        // The lines stand still while the song loads
+        playing: playing && !(keep && (_playback?.buffering ?? false)),
         position: position,
         duration: track.duration,
         at: _now(),
+        lines: keep ? _liveLines : null,
+        style: _liveStyle,
       );
     }
     if (next == null ? _sentLive == null : next.looksLike(_sentLive)) return;
@@ -488,6 +545,21 @@ class LyricMetadataControls implements SystemMediaControls {
           ?.startTimeMs,
     );
   }
+
+  static List<LiveLyricLine> _cutAll(List<LyricLine> lines) => [
+    for (final (i, line) in lines.indexed)
+      LiveLyricLine(
+        startMs: line.startTimeMs,
+        text: line.words.trim(),
+        translation: line.translation.trim(),
+        chunks: line.words.trim().isEmpty
+            ? const []
+            : LyricChunks.split(
+                line,
+                endMs: lines.elementAtOrNull(i + 1)?.startTimeMs,
+              ),
+      ),
+  ];
 
   Future<void> _safeLive(LiveLyrics? lyrics) async {
     try {

@@ -75,6 +75,10 @@ class _LyricBridgeBindingState extends State<LyricBridgeBinding>
       flymeStatusBar: prefs.flymeStatusBarLyrics,
       liveLyrics: prefs.platformFeatures.liveLyrics,
       liveLyricsChannelName: context.l10n.liveLyricsChannel,
+      liveLyricsStyle: (
+        transparent: prefs.platformFeatures.liveLyricsTransparent,
+        progress: prefs.platformFeatures.liveLyricsProgress,
+      ),
     );
     return widget.child;
   }
