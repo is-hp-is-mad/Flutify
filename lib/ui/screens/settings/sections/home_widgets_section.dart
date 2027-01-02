@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/platform/tv_mode.dart';
 import '../../../../core/platform/flutify_platform.dart';
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../services/widget/widget_bridge.dart';
 import '../../../widgets/toast/app_toast.dart';

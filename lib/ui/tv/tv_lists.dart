@@ -53,8 +53,8 @@ class TvListState extends State<TvList> {
   int get index => _at.index;
 
   @override
-  void didUpdateWidget(TvList old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(TvList oldWidget) {
+    super.didUpdateWidget(oldWidget);
     if (_at.index >= widget.count && widget.count > 0) {
       _at.index = widget.count - 1;
       _show(held: false);
@@ -197,12 +197,14 @@ class TvShelvesState extends State<TvShelves> {
   final Map<Object, ScrollController> _rows = {};
 
   @override
-  void didUpdateWidget(TvShelves old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(TvShelves oldWidget) {
+    super.didUpdateWidget(oldWidget);
     final shelves = widget.shelves;
-    if (identical(shelves, old.shelves) || shelves.isEmpty) return;
+    if (identical(shelves, oldWidget.shelves) || shelves.isEmpty) return;
     // The same row, wherever it is now
-    final id = _at.row < old.shelves.length ? old.shelves[_at.row].id : null;
+    final id = _at.row < oldWidget.shelves.length
+        ? oldWidget.shelves[_at.row].id
+        : null;
     var row = shelves.indexWhere((s) => s.id == id);
     if (row < 0) row = math.min(_at.row, shelves.length - 1);
     final index = math.min(_at.index, shelves[row].cards.length - 1);

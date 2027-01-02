@@ -572,7 +572,14 @@ class TvTextFieldState extends State<TvTextField> {
               widget.onSubmitted?.call(text);
             },
             style: TextStyle(fontSize: 19, color: colors.onSurface),
-            decoration: InputDecoration.collapsed(
+            // The field is drawn around it
+            decoration: InputDecoration(
+              isCollapsed: true,
+              filled: false,
+              contentPadding: EdgeInsets.zero,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               hintText: widget.hint,
               hintStyle: TextStyle(
                 fontSize: 19,

@@ -24,7 +24,7 @@ jobs:
         run: |
           for f in /tmp/tour/*.png; do convert $f -resize 1280x -quality 70 /tmp/s.jpg; echo "IMG $(basename $f .png) $(base64 -w0 /tmp/s.jpg)"; done
       - if: always()
-        run: flutter test test/ui/tv/tv_remote_test.dart test/ui/login_methods_test.dart test/ui/settings_navigation_test.dart test/login_screen_test.dart test/ui/desktop_playback_status_test.dart
+        run: flutter test test/ui/tv test/core/tv_performance_test.dart test/ui/login_methods_test.dart test/ui/settings_navigation_test.dart test/login_screen_test.dart test/ui/desktop_playback_status_test.dart
   build:
     if: contains(github.event.head_commit.message, 'emulator')
     runs-on: ubuntu-latest

@@ -309,9 +309,10 @@ class TvZoneState extends State<TvZone> {
   }
 
   @override
-  void didUpdateWidget(TvZone old) {
-    super.didUpdateWidget(old);
-    if (old.enabled != widget.enabled || old.priority != widget.priority) {
+  void didUpdateWidget(TvZone oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled != widget.enabled ||
+        oldWidget.priority != widget.priority) {
       _page._settleSoon();
     }
   }
@@ -495,10 +496,10 @@ class _TvSelectedState extends State<TvSelected> {
   }
 
   @override
-  void didUpdateWidget(TvSelected old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.selection, widget.selection)) {
-      old.selection.removeListener(_check);
+  void didUpdateWidget(TvSelected oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.selection, widget.selection)) {
+      oldWidget.selection.removeListener(_check);
       widget.selection.addListener(_check);
     }
     _on = _now;

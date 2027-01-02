@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/flutify_platform.dart';
 import '../../../../core/platform/tv_mode.dart';
 import '../../../../core/platform/tv_performance.dart';
-import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
 import '../../../../providers/appearance_provider.dart';

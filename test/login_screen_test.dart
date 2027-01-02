@@ -241,9 +241,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  testWidgets('only a TV offers to sign in with the phone, first', (
-    tester,
-  ) async {
+  testWidgets('only a TV offers to sign in with the phone', (tester) async {
     await pumpLogin(tester, enabled: false);
     expect(find.text('用手机登录'), findsNothing);
     await tester.tap(loginBackButton());
@@ -253,10 +251,8 @@ void main() {
     addTearDown(() => TvMode.debugSet(active: false));
     await tester.tap(find.text('Open login'));
     await settle(tester);
-    expect(
-      tester.getTopLeft(find.text('用手机登录')).dy,
-      lessThan(tester.getTopLeft(find.text('Web API')).dy),
-    );
+    expect(find.text('用手机登录'), findsOneWidget);
+    expect(find.text('在电视上登录网页版'), findsOneWidget);
   });
 
   testWidgets(

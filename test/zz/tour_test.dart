@@ -1,4 +1,5 @@
 // Temporary: walks the TV interface with the remote control and saves pictures.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -107,12 +108,10 @@ void main() {
     await app.open();
     await shot(tester, 'librarysearch');
     await app.back();
-    await app.back();
     await shot(tester, 'afterback');
     await app.key(right);
     await app.open();
     await shot(tester, 'newplaylist');
-    await app.back();
     await app.back();
     await app.key(down);
     await app.key(right, 2);
@@ -171,7 +170,6 @@ void main() {
     await app.key(down, 2);
     await app.open();
     await shot(tester, 'devicename');
-    await app.back();
     await app.back();
     await app.key(down);
     await app.open();
@@ -234,13 +232,15 @@ void main() {
     await app.back();
     await app.back();
     await app.back();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TvLoginView(
-          onPhone: () {},
-          onDesktopPair: () {},
-          onDesktopBrowser: () {},
-          onWeb: () {},
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TvLoginView(
+            onPhone: () {},
+            onDesktopPair: () {},
+            onDesktopBrowser: () {},
+            onWeb: () {},
+          ),
         ),
       ),
     );

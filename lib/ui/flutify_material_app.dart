@@ -111,6 +111,17 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
 
   void _syncUiScale() => UiScale.preference = _appearance.settings.uiScale;
 
+  static final Expando<ThemeData> _tvThemes = Expando('tvTheme');
+
+  /// On a TV, toasts stay in the middle instead of taking the whole width.
+  static ThemeData _theme(AppearanceProvider appearance, Brightness mode) {
+    final base = appearance.theme(mode);
+    if (!TvMode.isActive) return base;
+    return _tvThemes[base] ??= base.copyWith(
+      snackBarTheme: base.snackBarTheme.copyWith(width: 480),
+    );
+  }
+
   /// Its own size, theme and pages.
   void _onTv() {
     UiScale.refresh();
@@ -165,8 +176,8 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
       supportedLocales: AppLocale.supportedLocales,
       localizationsDelegates: AppLocale.delegates,
       themeMode: AppearanceProvider.modeOf(settings),
-      darkTheme: appearance.theme(Brightness.dark),
-      theme: appearance.theme(Brightness.light),
+      darkTheme: _theme(appearance, Brightness.dark),
+      theme: _theme(appearance, Brightness.light),
       themeAnimationDuration: Duration.zero,
       navigatorObservers: _navigatorObservers,
       builder: (context, child) {

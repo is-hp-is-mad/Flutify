@@ -2,10 +2,10 @@ import 'package:flutify_app/core/platform/tv_mode.dart';
 import 'package:flutify_app/core/platform/tv_performance.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
+import 'package:flutify_app/services/storage/key_value_store.dart';
 import 'package:flutify_app/services/storage/preferences_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,9 +58,10 @@ void main() {
   group('the mode', () {
     const channel = MethodChannel('flutify/tv');
     late Map<String, Object> hardware;
+    late KeyValueStore store;
 
     setUp(() {
-      SharedPreferences.setMockInitialValues({});
+      store = MemoryKeyValueStore();
       TvPerformance.debugReset();
       hardware = {'memoryMb': 1900, 'cores': 4, 'is64Bit': false};
       binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -75,9 +76,7 @@ void main() {
     });
 
     Future<AppearanceProvider> start() async {
-      final provider = AppearanceProvider(
-        PreferencesStore(await SharedPreferences.getInstance()),
-      );
+      final provider = AppearanceProvider(PreferencesStore(store));
       addTearDown(provider.dispose);
       await pumpEventQueue();
       return provider;
@@ -112,7 +111,7 @@ void main() {
     });
 
     test('remembers that this TV was too slow', () async {
-      SharedPreferences.setMockInitialValues({'tv_too_slow': true});
+      await store.setBool('tv_too_slow', true);
       hardware = {'memoryMb': 3900, 'cores': 4, 'is64Bit': true};
       TvMode.debugSet(active: true);
       expect((await start()).lowPerformance, isTrue);
