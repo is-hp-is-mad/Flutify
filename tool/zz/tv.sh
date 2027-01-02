@@ -10,11 +10,11 @@ yes | $tools/sdkmanager --install "$image" emulator platform-tools > /tmp/sdk.lo
 echo no | $tools/avdmanager create avd -f -n tv -k "$image" -d "${DEVICE:-tv_1080p}" || exit 1
 cfg=$ANDROID_AVD_HOME/tv.avd/config.ini
 sed -i '/hw.ramSize\|hw.keyboard\|disk.dataPartition/d' "$cfg"
-printf 'hw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$cfg"
+printf "hw.ramSize=${RAM:-3072}\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n" >> "$cfg"
 [ -n "${SIZE:-}" ] && printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\nskin.name=1920x1080\nskin.path=_no_skin\n' >> "$cfg"
 PATH=$ANDROID_HOME/platform-tools:$PATH
 adb start-server; sleep 2
-$ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/emu.log 2>&1 &
+$ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -cores ${CORES:-4} > /tmp/emu.log 2>&1 &
 for i in $(seq 60); do adb devices | grep -q unauthorized && { adb kill-server; sleep 2; adb start-server; }; adb devices | grep -q 'emulator.*device' && break; sleep 5; done
 timeout 420 adb wait-for-device || { tail -20 /tmp/emu.log; exit 1; }
 for i in $(seq 200); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
