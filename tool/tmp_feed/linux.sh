@@ -15,6 +15,9 @@ $p play; sleep 1; d "system play"
 $p position 5; sleep 1; d "system seek to 5"
 sleep 9; d "9 s later (clip is 14 s, looped)"
 c close > /dev/null; sleep 2; d "feed closed"
+for b in 0 0 20 60; do curl -s -m 70 "localhost:8899/cycle?busy=$b"; done
 import -window root /tmp/linux.png 2>/dev/null
 grep -iE "exception|error" /tmp/app.log | head -20
+
+grep "^MK " /tmp/app.log | head -260
 kill %1

@@ -239,6 +239,28 @@ Future<void> main() async {
             ),
           );
         }
+      case '/cycle':
+        final busy = int.parse(q['busy'] ?? '0');
+        final p = WatchFeedPreviewPlayer()..setBaseVolume(0.1);
+        final took = <String>[];
+        for (var i = 0; i < 15; i++) {
+          final watch = Stopwatch()..start();
+          final load = p.play(item(i % 3 + 1).audio!);
+          if (busy > 0) {
+            for (var k = 0; k < 6; k++) {
+              await Future<void>.delayed(Duration.zero);
+              final spin = Stopwatch()..start();
+              while (spin.elapsedMilliseconds < busy) {}
+            }
+          }
+          final ok = await load
+              .then((_) => true)
+              .timeout(const Duration(seconds: 3), onTimeout: () => false);
+          took.add(ok ? '${watch.elapsedMilliseconds}' : 'STUCK');
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        p.dispose();
+        return 'cycle busy=$busy: ${took.join(' ')}';
       case '/close':
         navigator.currentState!.pop();
       case '/press' || '/seek':
