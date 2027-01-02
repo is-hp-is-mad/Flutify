@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutify_app/core/platform/tv_mode.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/app_locale.dart';
@@ -129,16 +131,18 @@ void main() {
       ),
     );
     expect(card.track?.title, 'The song');
-    navigator.currentState!.push(
-      MaterialPageRoute<void>(
-        builder: (_) => TvWatchFeedPage(
-          feedUri: 'spotify:watch-feed:artist:a1',
-          title: 'Artist One',
-          initialPage: WatchFeedEntityPage(
-            items: [for (var i = 1; i <= 3; i++) _item(i)],
-            totalCount: 3,
+    unawaited(
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => TvWatchFeedPage(
+            feedUri: 'spotify:watch-feed:artist:a1',
+            title: 'Artist One',
+            initialPage: WatchFeedEntityPage(
+              items: [for (var i = 1; i <= 3; i++) _item(i)],
+              totalCount: 3,
+            ),
+            player: clip,
           ),
-          player: clip,
         ),
       ),
     );
@@ -225,7 +229,7 @@ void main() {
     tester,
   ) async {
     final env = await open(tester);
-    env.navigator.push(page());
+    unawaited(env.navigator.push(page()));
     await tester.pumpAndSettle();
     expect(env.clip.isPlaying, isFalse);
     expect(env.card.track?.title, 'The song');
@@ -235,7 +239,7 @@ void main() {
     expect(env.card.track?.title, 'Clip 1');
 
     // A song started there plays on until the next clip
-    env.navigator.push(page());
+    unawaited(env.navigator.push(page()));
     await tester.pumpAndSettle();
     await key(tester, _playPause);
     expect(env.song.playing, isTrue);
@@ -254,10 +258,12 @@ void main() {
 
   testWidgets('a menu on top leaves the clip alone', (tester) async {
     final env = await open(tester);
-    env.navigator.push(
-      PageRouteBuilder<void>(
-        opaque: false,
-        pageBuilder: (_, _, _) => const SizedBox.shrink(),
+    unawaited(
+      env.navigator.push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          pageBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
