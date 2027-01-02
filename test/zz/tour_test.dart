@@ -30,7 +30,9 @@ void main() {
     Directory('/tmp/tour').createSync(recursive: true);
     goldenFileComparator = _Save();
     await tester.runAsync(() async {
-      final list = json.decode(await rootBundle.loadString('FontManifest.json'));
+      final list = json.decode(
+        await rootBundle.loadString('FontManifest.json'),
+      );
       for (final f in list as List) {
         final loader = FontLoader(f['family'] as String);
         for (final a in f['fonts'] as List) {
@@ -49,7 +51,7 @@ void main() {
       }
     });
     SharedPreferences.setMockInitialValues({
-      'app_preferences': json.encode({'language': 'zh'}),
+      'app_prefs': json.encode({'language': 'zh'}),
     });
     TvMode.debugSet(active: true);
     addTearDown(() => TvMode.debugSet(active: false));
@@ -95,7 +97,11 @@ void main() {
     var n = 0;
     final errors = <String>[];
     Future<void> shot(String name) async {
-      for (Object? e = tester.takeException(); e != null; e = tester.takeException()) {
+      for (
+        Object? e = tester.takeException();
+        e != null;
+        e = tester.takeException()
+      ) {
         errors.add('before $name: ${'$e'.split('\n').take(3).join(' | ')}');
       }
       n++;
@@ -274,6 +280,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     mock.updateService.dispose();
     await tester.pump(const Duration(seconds: 15));
-    for (Object? e = tester.takeException(); e != null; e = tester.takeException()) {}
+    for (
+      Object? e = tester.takeException();
+      e != null;
+      e = tester.takeException()
+    ) {}
   }, timeout: const Timeout(Duration(minutes: 9)));
 }

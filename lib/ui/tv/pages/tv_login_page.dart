@@ -6,6 +6,7 @@ import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
 import '../../screens/auth/widgets/auth_error_banner.dart';
 import '../../screens/auth/widgets/flutify_mark.dart';
+import '../../screens/auth/widgets/login_intro_view.dart';
 import '../tv_actions.dart';
 import '../tv_controls.dart';
 import '../tv_screen.dart';

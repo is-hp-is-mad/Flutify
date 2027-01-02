@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/tv_performance.dart';
+
 /// Measures of the TV interface, in logical pixels of a screen 960 wide and
 /// 540 high, which every TV is laid out as (see `UiScale`).
 abstract final class TvMetrics {
@@ -195,10 +197,14 @@ class TvScreenState extends State<TvScreen> {
       return Material(type: MaterialType.transparency, child: content);
     }
     final base = colors.surface;
-    final tint = widget.tint;
+    final low = TvPerformance.isLow;
+    final tint = low ? null : widget.tint;
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: base,
+      // A single color is drawn once, a gradient anew in every frame
+      backgroundColor: low && widget.tint != null
+          ? Color.alphaBlend(widget.tint!.withValues(alpha: 0.18), base)
+          : base,
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: tint == null
