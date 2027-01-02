@@ -160,6 +160,15 @@ Future<Widget> _initializeMockApp(
   );
 }
 
+/// Whether a song that iOS stopped may play on by itself, see
+/// `PlaybackInterruption` in AppDelegate.swift.
+Future<bool> _iosMayPlayOn() async {
+  const channel = MethodChannel('com.flutify/playback_transition');
+  final answer = await channel.invokeMapMethod<String, Object?>('interruption');
+  debugPrint('[ios-play] 能不能接着放：$answer');
+  return answer?['mayPlayOn'] == true;
+}
+
 /// Records how long a startup subtask takes, so the log shows where the time
 /// goes.
 Future<void> _timedStep(String name, Future<void> Function() step) async {
@@ -259,6 +268,7 @@ Future<Widget> initializeFlutifyApp(
   // --- EME (Widevine) full-track playback path ---
   final webTokenService = WebTokenService(storageService.auth);
   final emePlayer = EmePlayer();
+  if (Platform.isIOS) emePlayer.mayPlayOn = _iosMayPlayOn;
   // iOS can suspend the app during sign-in. Bind its loopback listener
   // just before the first WebView load instead of keeping an idle socket.
   if (!Platform.isIOS) {

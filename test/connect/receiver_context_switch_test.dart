@@ -58,6 +58,10 @@ class _SentConnect extends ConnectProvider {
   final List<({int? seekToMs, bool paused})> positions = [];
   bool fail = false;
 
+  /// What the server says, which can be wrong for a while.
+  @override
+  bool get receiverOnline => true;
+
   @override
   Future<void> playOnReceiver(
     ConnectPlayRequest request, {
@@ -274,13 +278,14 @@ void main() {
 
   group('sorting the playlist that plays here (issue #198)', () {
     late _SentConnect connect;
+    late ConnectRemotePlay wiring;
 
     setUp(() {
       connect = _SentConnect();
       addTearDown(connect.dispose);
       final preferences = PreferencesProvider(storage.preferences);
       addTearDown(preferences.dispose);
-      final wiring = ConnectRemotePlay(
+      wiring = ConnectRemotePlay(
         connect: connect,
         playback: playback,
         auth: SpotifyAuthService(
@@ -324,6 +329,23 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(playback.currentTrack?.id, 'a2');
       expect(next(), ['a4', 'a1', 'a3']);
+    });
+
+    test('plays here while the connection is down (issue #211)', () async {
+      const context = PlaybackContext.playlist('A', uri: 'spotify:playlist:A');
+      final list = [t('a1'), t('a2')];
+      Future<bool> pick() => wiring.call(context, list, list.first);
+
+      server.failConnect = true;
+      server.channels.last.drop();
+      await settle(() => receiver.isDeaf);
+      expect(await pick(), isFalse);
+      expect(connect.requests, isEmpty);
+
+      server.failConnect = false;
+      await settle(() => !receiver.isDeaf);
+      expect(await pick(), isTrue);
+      expect(connect.requests, hasLength(1));
     });
 
     test('keeps the server order when sending fails', () async {
