@@ -23,6 +23,7 @@ adb shell settings put global window_animation_scale 0
 adb logcat -G 8M 2>/dev/null; adb logcat -c
 adb() { timeout 60 $ANDROID_HOME/platform-tools/adb "$@"; }
 pkg=com.flutify.music.flutify_app
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 shot() { # name
   adb exec-out screencap -p > /tmp/s.png 2>/dev/null
   convert /tmp/s.png -resize 1280x -quality 62 /tmp/s.jpg && echo "IMG $1 $(base64 -w0 /tmp/s.jpg)"

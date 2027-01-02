@@ -1,8 +1,8 @@
 GAP=0.35
 mark() { echo "== $1"; adb logcat -c; }
-end() { gone $1; adb logcat -d | grep -oE "ZZFRAMES.*|\[TV\].*"; }
+end() { gone ${1:-x}; adb logcat -d | grep -oE "ZZFRAMES.*|\[TV\].*"; }
 run() {
-  adb shell am force-stop $pkg; start "$@"; sleep 40; alive start; end | grep TV
+  adb shell am force-stop $pkg; start "$@"; sleep 40; alive start; key 23; sleep 3; back; sleep 2; shot "$3-start"; end | grep TV
   mark "$* home rows"; down 4; up 4; end
   mark "$* home cards"; right 8; left 6; end
   mark "$* playlist"; ok; sleep 4; right; down 12; end

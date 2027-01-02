@@ -155,7 +155,7 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          bash tool/zz/tv.sh "system-images;android-36;android-tv;x86_64" app-profile.apk tool/zz/perf.sh
+          bash tool/zz/tv.sh "system-images;android-29;default;x86_64" app-profile.apk tool/zz/perf.sh
         env: {CORES: '${{ matrix.cores }}', RAM: '${{ matrix.ram }}'}
   tv:
     needs: build
@@ -167,7 +167,7 @@ jobs:
         include:
           - image: system-images;android-23;android-tv;x86
             walk: tool/zz/walkB.sh
-          - image: system-images;android-36;android-tv;x86_64
+          - image: system-images;android-34;android-tv;x86
             walk: tool/zz/walkB.sh
     steps:
       - uses: actions/checkout@v4
