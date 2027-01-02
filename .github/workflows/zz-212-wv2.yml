@@ -1,0 +1,15 @@
+# TEMPORARY, removed before merging.
+name: zz-212-wv2
+on:
+  push:
+    branches: ['claude/fix-212-ios-lyrics-1eq3ux']
+    paths: ['tool/zz/wv2/**', '.github/workflows/zz-212-wv2.yml']
+permissions: {contents: read}
+jobs:
+  wv2:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: dotnet run --project tool/zz/wv2/t.csproj
