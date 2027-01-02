@@ -25,6 +25,10 @@ class TvScreen extends StatefulWidget {
   /// Drawn behind everything, e.g. a color taken from the cover.
   final Color? tint;
 
+  /// [tint] as one even color, see [evenColor]. Otherwise a gradient, where
+  /// the TV keeps up with that.
+  final bool even;
+
   /// See-through pages (menus) keep the page below visible.
   final bool transparent;
 
@@ -36,6 +40,7 @@ class TvScreen extends StatefulWidget {
   const TvScreen({
     super.key,
     this.tint,
+    this.even = false,
     this.transparent = false,
     this.inRows = false,
     required this.child,
@@ -53,6 +58,14 @@ class TvScreen extends StatefulWidget {
 
   static TvScreenState of(BuildContext context) =>
       context.findAncestorStateOfType<TvScreenState>()!;
+
+  /// What [tint] makes of the background.
+  static Color evenColor(BuildContext context, Color? tint) {
+    final base = Theme.of(context).colorScheme.surface;
+    return tint == null
+        ? base
+        : Color.alphaBlend(tint.withValues(alpha: 0.18), base);
+  }
 
   @override
   State<TvScreen> createState() => TvScreenState();
@@ -204,14 +217,12 @@ class TvScreenState extends State<TvScreen> {
       return Material(type: MaterialType.transparency, child: content);
     }
     final base = colors.surface;
-    final low = TvPerformance.isLow;
-    final tint = low ? null : widget.tint;
+    final even = widget.even || TvPerformance.isLow;
+    final tint = even ? null : widget.tint;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       // A single color is drawn once, a gradient anew in every frame
-      backgroundColor: low && widget.tint != null
-          ? Color.alphaBlend(widget.tint!.withValues(alpha: 0.18), base)
-          : base,
+      backgroundColor: even ? TvScreen.evenColor(context, widget.tint) : base,
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: tint == null

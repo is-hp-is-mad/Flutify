@@ -244,6 +244,7 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
     return LyricsKeepAwake(
       child: TvScreen(
         tint: _tint,
+        even: true,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -323,6 +324,7 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
                 track: track,
                 remote: NowPlayingSource.isRemote(context),
                 extra: _extra,
+                background: TvScreen.evenColor(context, _tint),
                 onMenu: () => unawaited(_options(track)),
               ),
             ),
@@ -339,6 +341,9 @@ class TvLyrics extends StatefulWidget {
   final SpotifyTrack track;
   final bool remote;
   final LyricsTranslationController extra;
+
+  /// Of the page, for the lines to fade into.
+  final Color background;
   final VoidCallback onMenu;
 
   const TvLyrics({
@@ -346,6 +351,7 @@ class TvLyrics extends StatefulWidget {
     required this.track,
     required this.remote,
     required this.extra,
+    required this.background,
     required this.onMenu,
   });
 
@@ -618,66 +624,77 @@ class _TvLyricsState extends State<TvLyrics> {
     final translations = widget.extra.lines;
     final pronunciation = widget.extra.showPronunciation;
     final centered = style.lyricsAlign == LyricsAlign.center;
-    return ShaderMask(
-      // Lines fade out at the edges instead of being cut
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0x00000000),
-          Color(0xFF000000),
-          Color(0xFF000000),
-          Color(0x00000000),
-        ],
-        stops: [0, 0.12, 0.85, 1],
-      ).createShader(rect),
-      child: SingleChildScrollView(
-        controller: _scroll,
-        padding: EdgeInsets.fromLTRB(
-          16,
-          lyrics.isSynced ? size * 0.36 : TvMetrics.top + 40,
-          TvMetrics.side,
-          size * 0.5,
-        ),
-        child: RepaintBoundary(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, line) in lyrics.lines.indexed)
-                _TvLyricLine(
-                  key: _keys[i],
-                  line: line,
-                  index: i,
-                  synced: lyrics.isSynced,
-                  blank: _blank(line),
-                  translation: translations != null && i < translations.length
-                      ? translations[i]
-                      : '',
-                  pronunciation: pronunciation ? line.pronunciation : '',
-                  size: 30 * style.lyricsScale,
-                  centered: centered,
-                  words: _words,
-                  now: _now,
-                  chosen: _chosen,
-                  clock: _clock,
-                ),
-              if (lyrics.songwriters.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: Text(
-                    lyrics.songwriters.join(', '),
-                    textAlign: centered ? TextAlign.center : TextAlign.start,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        SingleChildScrollView(
+          controller: _scroll,
+          padding: EdgeInsets.fromLTRB(
+            16,
+            lyrics.isSynced ? size * 0.36 : TvMetrics.top + 40,
+            TvMetrics.side,
+            size * 0.5,
+          ),
+          child: RepaintBoundary(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, line) in lyrics.lines.indexed)
+                  _TvLyricLine(
+                    key: _keys[i],
+                    line: line,
+                    index: i,
+                    synced: lyrics.isSynced,
+                    blank: _blank(line),
+                    translation: translations != null && i < translations.length
+                        ? translations[i]
+                        : '',
+                    pronunciation: pronunciation ? line.pronunciation : '',
+                    size: 30 * style.lyricsScale,
+                    centered: centered,
+                    words: _words,
+                    now: _now,
+                    chosen: _chosen,
+                    clock: _clock,
+                  ),
+                if (lyrics.songwriters.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Text(
+                      lyrics.songwriters.join(', '),
+                      textAlign: centered ? TextAlign.center : TextAlign.start,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
+        // Lines fade out at the edges instead of being cut. Drawn over them
+        // and not as a mask: that needs a picture of its own in every frame
+        for (final top in const [true, false])
+          Align(
+            alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
+            child: IgnorePointer(
+              child: Container(
+                height: size * 0.13,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+                    end: top ? Alignment.bottomCenter : Alignment.topCenter,
+                    colors: [
+                      widget.background,
+                      widget.background.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

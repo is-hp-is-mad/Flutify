@@ -251,7 +251,7 @@ void main() {
     await app.key(down);
     await shot(tester, 'login-desktop-browser');
     await app.back();
-    LoginScreen.open(context);
+    unawaited(LoginScreen.open(context));
     await app.settle();
     await app.open();
     await shot(tester, 'login-phone');

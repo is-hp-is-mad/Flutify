@@ -21,6 +21,7 @@ for i in $(seq 200); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | 
 echo "booted: $(adb shell getprop ro.build.version.release | tr -d '\r') API $(adb shell getprop ro.build.version.sdk | tr -d '\r') $(adb shell getprop ro.product.cpu.abilist)"
 adb shell settings put global window_animation_scale 0
 adb logcat -G 8M 2>/dev/null; adb logcat -c
+adb() { timeout 60 $ANDROID_HOME/platform-tools/adb "$@"; }
 pkg=com.flutify.music.flutify_app
 shot() { # name
   adb exec-out screencap -p > /tmp/s.png 2>/dev/null
@@ -34,7 +35,7 @@ start() { adb shell am start -W -n $pkg/.MainActivity --es flutify_args "'$*'"; 
 alive() { adb shell pidof $pkg >/dev/null 2>&1 || adb shell ps | grep -q $pkg || { echo "APP NOT RUNNING at $1"; crash; }; }
 crash() { adb logcat -d | grep -vE "D AndroidRuntime|I AndroidRuntime" | grep -E "E AndroidRuntime|FATAL|E/flutter|E flutter|DEBUG  |\[Startup\]" | tail -70; }
 for i in $(seq 30); do adb shell pm path android >/dev/null 2>&1 && break; sleep 3; done; sleep 5
-adb install -r -g "$apk" || adb install -r "$apk" || exit 1
+timeout 300 $ANDROID_HOME/platform-tools/adb install -r -g "$apk" || adb install -r "$apk" || exit 1
 . "$walk"
 echo "--- errors"; crash
-adb emu kill >/dev/null 2>&1; true
+echo '--- emulator'; tail -15 /tmp/emu.log; adb emu kill >/dev/null 2>&1; true
