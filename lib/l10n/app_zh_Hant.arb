@@ -1112,6 +1112,7 @@
   "tvPairStepScan": "用手機相機掃這個碼，或在瀏覽器裡開啟 spotify.com/pair",
   "tvPairStepConfirm": "登入 Spotify，確認配對碼和這裡一樣",
   "tvPairNote": "手機上不用裝 Flutify。確認之後電視會自己登入。",
+  "tvLyricsSourceOrderSubtitle": "按確定鍵調整順序，越靠前越優先。原文與中文譯詞都依此順序在各來源之間查找。",
   "tvLowPerformance": "低效能模式",
   "tvLowPerformanceSubtitle": "關掉動畫、動態封面和逐字歌詞，圖片也小一點，遙控器按起來更順",
   "tvLowPerformanceAutoOn": "自動（現在開啟）",

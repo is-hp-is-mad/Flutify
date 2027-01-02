@@ -2385,6 +2385,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tvPairNote => '手机上不用装 Flutify。确认之后电视会自己登录。';
 
   @override
+  String get tvLyricsSourceOrderSubtitle =>
+      '按确定键调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。';
+
+  @override
   String get tvLowPerformance => '低性能模式';
 
   @override
@@ -6219,6 +6223,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tvPairNote => '手機上不用裝 Flutify。確認之後電視會自己登入。';
+
+  @override
+  String get tvLyricsSourceOrderSubtitle =>
+      '按確定鍵調整順序，越靠前越優先。原文與中文譯詞都依此順序在各來源之間查找。';
 
   @override
   String get tvLowPerformance => '低效能模式';

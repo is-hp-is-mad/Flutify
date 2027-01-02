@@ -418,8 +418,6 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
     if (_places.length > 32) _places.removeAt(0);
     _frame.value = target.rect;
     _reveal(target, held: held);
-    final aim = targets.aim(target);
-    if (aim != null) _hover(aim);
     if (target.kind == TvTargetKind.webPage) _enterPointer(target);
   }
 
@@ -550,10 +548,6 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
         _missingSince = null;
         _current!.seen(current);
         if (_enterOpened(targets, current)) return;
-        // Scrolled in after the frame had gone there
-        if (_pointer.value == null && !current.rect.contains(_mouseAt)) {
-          _hover(targets.aim(current)!);
-        }
         return;
       }
       _settle(targets, patient: true);
@@ -650,7 +644,6 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
     if (identical(next.element, _current?.element)) {
       _current!.seen(next);
       _frame.value = next.rect;
-      _hover(targets.aim(next)!);
     } else {
       _select(targets, next);
     }
@@ -781,36 +774,6 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
   static Duration get _now =>
       Duration(microseconds: DateTime.now().microsecondsSinceEpoch);
 
-  bool _mouseThere = false;
-  Offset _mouseAt = Offset.zero;
-
-  /// Moves the mouse that isn't there.
-  void _hover(Offset to) {
-    final viewId = View.of(context).viewId;
-    if (!_mouseThere) {
-      _mouseThere = true;
-      GestureBinding.instance.handlePointerEvent(
-        PointerAddedEvent(
-          viewId: viewId,
-          kind: PointerDeviceKind.mouse,
-          device: _mouse,
-          position: to,
-        ),
-      );
-    }
-    GestureBinding.instance.handlePointerEvent(
-      PointerHoverEvent(
-        viewId: viewId,
-        timeStamp: _now,
-        kind: PointerDeviceKind.mouse,
-        device: _mouse,
-        position: to,
-        delta: to - _mouseAt,
-      ),
-    );
-    _mouseAt = to;
-  }
-
   /// A finger, or the mouse some remote controls have built in: the frame
   /// would only be in the way.
   void _onPointer(PointerEvent event) {
@@ -821,17 +784,6 @@ class TvRemoteState extends State<TvRemote> with WidgetsBindingObserver {
     _hidden = true;
     _leavePointer();
     _frame.value = null;
-    if (_mouseThere) {
-      _mouseThere = false;
-      GestureBinding.instance.handlePointerEvent(
-        PointerRemovedEvent(
-          viewId: View.of(context).viewId,
-          kind: PointerDeviceKind.mouse,
-          device: _mouse,
-          position: _mouseAt,
-        ),
-      );
-    }
   }
 
   // ---------------------------------------------------------------------------

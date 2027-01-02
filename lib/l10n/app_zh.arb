@@ -1329,6 +1329,8 @@
   "@tvPairStepConfirm": {"description": "电视 Desktop 配对登录第 2 步"},
   "tvPairNote": "手机上不用装 Flutify。确认之后电视会自己登录。",
   "@tvPairNote": {"description": "电视 Desktop 配对登录的说明"},
+  "tvLyricsSourceOrderSubtitle": "按确定键调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。",
+  "@tvLyricsSourceOrderSubtitle": {"description": "电视：歌词来源优先级的说明，代替拖动"},
   "tvLowPerformance": "低性能模式",
   "@tvLowPerformance": {"description": "电视：代替省电模式的设置"},
   "tvLowPerformanceSubtitle": "关掉动画、动态封面和逐字歌词，图片也小一点，遥控器按起来更跟手",

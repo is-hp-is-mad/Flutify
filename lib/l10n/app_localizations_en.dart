@@ -2539,6 +2539,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The phone doesn’t need Flutify. The TV logs in by itself once you confirm.';
 
   @override
+  String get tvLyricsSourceOrderSubtitle =>
+      'Press OK on a source to move it; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.';
+
+  @override
   String get tvLowPerformance => 'Low performance mode';
 
   @override

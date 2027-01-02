@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/lyrics_source.dart';
+import '../../../tv/tv_menu.dart';
 
 /// Lyrics source priority: a full-row list; drag the handle on the right to
 /// reorder (higher means preferred).
@@ -85,6 +87,24 @@ class LyricsSourceOrderTile extends StatelessWidget {
     onChanged(List.unmodifiable(next));
   }
 
+  /// A remote control can't drag.
+  Future<void> _moveOnTv(BuildContext context, int index) async {
+    final l10n = context.l10n;
+    final sources = _visibleOrder;
+    final by = await showTvMenu<int>(
+      context,
+      title: _name(context, sources[index]),
+      subtitle: l10n.settingsLyricsSourceOrder,
+      items: [
+        if (index > 0)
+          TvMenuItem(-1, l10n.tvMoveUp, icon: Icons.arrow_upward_rounded),
+        if (index < sources.length - 1)
+          TvMenuItem(1, l10n.tvMoveDown, icon: Icons.arrow_downward_rounded),
+      ],
+    );
+    if (by != null) _move(index, index + by);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -108,7 +128,9 @@ class LyricsSourceOrderTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  l10n.settingsLyricsSourceOrderSubtitle,
+                  TvMode.isActive
+                      ? l10n.tvLyricsSourceOrderSubtitle
+                      : l10n.settingsLyricsSourceOrderSubtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -135,7 +157,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
               final color = off
                   ? theme.colorScheme.onSurface.withValues(alpha: 0.45)
                   : theme.colorScheme.onSurface;
-              return ConstrainedBox(
+              final row = ConstrainedBox(
                 key: ValueKey(source),
                 constraints: const BoxConstraints(minHeight: 52),
                 child: Row(
@@ -172,21 +194,33 @@ class LyricsSourceOrderTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    ReorderableDragStartListener(
-                      index: index,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.grab,
-                        child: Tooltip(
-                          message: l10n.settingsLyricsSourceDrag,
-                          child: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Icon(Icons.drag_handle_rounded),
+                    if (TvMode.isActive)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Icon(Icons.swap_vert_rounded),
+                      )
+                    else
+                      ReorderableDragStartListener(
+                        index: index,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.grab,
+                          child: Tooltip(
+                            message: l10n.settingsLyricsSourceDrag,
+                            child: const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Icon(Icons.drag_handle_rounded),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
+              );
+              if (!TvMode.isActive) return row;
+              return InkWell(
+                key: ValueKey(source),
+                onTap: () => _moveOnTv(context, index),
+                child: row,
               );
             },
           ),

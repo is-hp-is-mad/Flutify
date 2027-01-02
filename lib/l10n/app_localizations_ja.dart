@@ -2415,6 +2415,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tvPairNote => 'スマホに Flutify は不要です。確認するとテレビが自動でログインします。';
 
   @override
+  String get tvLyricsSourceOrderSubtitle =>
+      '決定ボタンで順番を変更します。上にあるほど優先されます。原文も中国語訳詞も、この順に各ソースから検索します。';
+
+  @override
   String get tvLowPerformance => '低パフォーマンスモード';
 
   @override

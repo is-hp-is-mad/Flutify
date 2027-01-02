@@ -251,7 +251,8 @@ class TvShelvesState extends State<TvShelves> {
     final row = _at.row;
     if (row >= widget.shelves.length) return;
     // The first row shows what is above it as well
-    tvScrollTo(_scroll, row == 0 ? 0 : _topOf(row) - TvMetrics.top, held: held);
+    final above = math.min(widget.padding.top, TvMetrics.top);
+    tvScrollTo(_scroll, row == 0 ? 0 : _topOf(row) - above, held: held);
     if (_rows[widget.shelves[row].id] case final controller?) {
       final start = widget.padding.left + _at.index * TvCardView.width;
       tvReveal(

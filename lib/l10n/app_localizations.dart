@@ -4481,6 +4481,12 @@ abstract class AppLocalizations {
   /// **'手机上不用装 Flutify。确认之后电视会自己登录。'**
   String get tvPairNote;
 
+  /// 电视：歌词来源优先级的说明，代替拖动
+  ///
+  /// In zh, this message translates to:
+  /// **'按确定键调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。'**
+  String get tvLyricsSourceOrderSubtitle;
+
   /// 电视：代替省电模式的设置
   ///
   /// In zh, this message translates to:

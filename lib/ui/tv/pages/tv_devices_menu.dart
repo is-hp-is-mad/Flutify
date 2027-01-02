@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
@@ -10,7 +9,6 @@ import '../../../providers/connect_provider.dart';
 import '../../../services/connect/connect_service.dart' show ConnectStatus;
 import '../../widgets/connect/connect_actions.dart';
 import '../../widgets/connect/connect_device_icon.dart';
-import '../../widgets/toast/app_toast.dart';
 import '../tv_controls.dart';
 import '../tv_lists.dart';
 import '../tv_menu.dart';
@@ -30,29 +28,10 @@ Future<void> showTvDevices(BuildContext context) async {
       await ConnectActions.transferTo(context, chosen);
     case _Choice.here:
       await ConnectActions.takeOver(context);
-    case _Choice.output:
-      var shown = false;
-      try {
-        shown =
-            await const MethodChannel(
-              'flutify/audio_output',
-            ).invokeMethod<bool>('showSystemOutputSwitcher') ??
-            false;
-      } catch (_) {
-        // Said below
-      }
-      if (!shown && context.mounted) {
-        AppToast.show(
-          context,
-          context.l10n.audioOutputSystemUnavailable,
-          icon: Icons.speaker_rounded,
-          tone: ToastTone.warning,
-        );
-      }
   }
 }
 
-enum _Choice { here, output }
+enum _Choice { here }
 
 class _TvDevices extends StatelessWidget {
   const _TvDevices();
@@ -86,13 +65,6 @@ class _TvDevices extends StatelessWidget {
               icon: connectDeviceIcon(device.type),
               selected: remote && device.id == active?.id,
             ),
-      if (!remote)
-        TvMenuItem(
-          _Choice.output,
-          l10n.audioOutputSystemSwitcher,
-          subtitle: l10n.audioOutputSystemSwitcherSubtitle,
-          icon: Icons.speaker_group_rounded,
-        ),
     ];
     final note = !joined
         ? l10n.connectUnavailable

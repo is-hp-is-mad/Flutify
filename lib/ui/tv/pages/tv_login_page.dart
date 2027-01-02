@@ -119,7 +119,7 @@ class TvLoginView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '${l10n.loginPasswordPrivate} ${l10n.loginTermsNotice}',
+              '${l10n.loginPasswordPrivate} · ${l10n.loginTermsNotice}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

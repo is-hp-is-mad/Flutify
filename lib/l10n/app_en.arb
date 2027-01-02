@@ -833,6 +833,7 @@
   "tvPairStepScan": "Scan this code with your phone, or open spotify.com/pair in a browser",
   "tvPairStepConfirm": "Log in to Spotify and check that the code matches this one",
   "tvPairNote": "The phone doesn’t need Flutify. The TV logs in by itself once you confirm.",
+  "tvLyricsSourceOrderSubtitle": "Press OK on a source to move it; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.",
   "tvLowPerformance": "Low performance mode",
   "tvLowPerformanceSubtitle": "Turns off animations, moving covers and word-by-word lyrics and uses smaller pictures, so the remote responds faster",
   "tvLowPerformanceAutoOn": "Automatic (on)",
