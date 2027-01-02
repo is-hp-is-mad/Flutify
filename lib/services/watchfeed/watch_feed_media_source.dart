@@ -19,7 +19,7 @@ import 'preview_player.dart';
 /// "pause" mutes the clip and "play" brings the sound back.
 class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
   WatchFeedMediaSource(this._player) {
-    _player.addListener(notifyListeners);
+    _player.addListener(_onPlayer);
   }
 
   final WatchFeedPreviewPlayer _player;
@@ -30,6 +30,11 @@ class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
   VoidCallback? _onPrevious;
   VoidCallback? _onNext;
   bool _foreground = true;
+  bool _switching = false;
+
+  void _onPlayer() {
+    if (!_switching) notifyListeners();
+  }
 
   /// The page is on top from now on.
   void open() => MediaControlsSync.openWatchFeed(this);
@@ -46,19 +51,25 @@ class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
   }
 
   /// [item] is current. [onPrevious] / [onNext] are null at either end of the
-  /// feed; [badge] says where the clip comes from.
+  /// feed; [badge] says where the clip comes from. [start] is called to switch
+  /// the player over, so that item and clip change as one: in between, the
+  /// system would be told that nothing plays.
   void show(
     WatchFeedItem item, {
     required String badge,
     String fallbackTitle = '',
     VoidCallback? onPrevious,
     VoidCallback? onNext,
+    VoidCallback? start,
   }) {
     _item = item;
     _badge = badge;
     _fallbackTitle = fallbackTitle;
     _onPrevious = onPrevious;
     _onNext = onNext;
+    _switching = true;
+    start?.call();
+    _switching = false;
     notifyListeners();
   }
 
@@ -147,7 +158,7 @@ class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
 
   @override
   void dispose() {
-    _player.removeListener(notifyListeners);
+    _player.removeListener(_onPlayer);
     // Pages dispose of it while the widget tree is locked, and whoever shows
     // the queue's song again may have to rebuild
     scheduleMicrotask(close);

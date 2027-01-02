@@ -14,6 +14,7 @@ jobs:
     if: contains(github.event.head_commit.message, '[check]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {shard: [0, 1, 2, 3]}}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -24,8 +25,9 @@ jobs:
           dart format lib test | grep -v '0 changed' || true
           echo "FORMAT-BEGIN"; git diff -- lib test | base64 -w0; echo; echo "FORMAT-END"
       - run: flutter analyze lib test || true
+        if: matrix.shard == 0
       - run: |
-          flutter test --reporter expanded > t.log 2>&1 || true
+          flutter test --total-shards 4 --shard-index ${{ matrix.shard }} --reporter expanded > t.log 2>&1 || true
           grep -E '\[E\]' -A25 t.log | head -300; tail -3 t.log
   linux:
     if: contains(github.event.head_commit.message, '[linux]')
@@ -46,7 +48,7 @@ jobs:
       - run: flutter pub get > /dev/null
       - run: flutter build linux --release -t tool/tmp_feed/probe.dart 2>&1 | tail -30
       - run: |
-          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash tool/tmp_feed/linux.sh build/linux/x64/release/bundle/flutify_app || true
+          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash tool/tmp_feed/linux.sh build/linux/x64/release/bundle/flutify || true
           tail -5 /tmp/app.log
           convert /tmp/linux.png -resize 900x -quality 50 /tmp/s.jpg && echo "IMG linux $(base64 -w0 /tmp/s.jpg)"
   windows:

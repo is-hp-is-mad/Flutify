@@ -151,10 +151,11 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
       _swapOhosPlayer();
     }
     _hasLoadedOnce = true;
-    await _applyVolume();
-    position.value = Duration.zero;
+    // Before the first wait: at no point does the new clip look paused
     _loading = true;
+    position.value = Duration.zero;
     notifyListeners();
+    await _applyVolume();
     try {
       await _load(audio.url, generation);
       if (_disposed || generation != _generation) return;

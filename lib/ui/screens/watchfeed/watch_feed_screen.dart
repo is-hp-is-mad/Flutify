@@ -144,6 +144,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
         state == AppLifecycleState.inactive;
     if (foreground == _foreground) return;
     if (!foreground) {
+      _media.foreground = false;
       _resumeOnForeground = _player.isPlaying || _player.isLoading;
       _player.pause();
     } else if (_resumeOnForeground && !_covered) {
@@ -230,9 +231,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   ///   the next track in the feed;
   /// - Otherwise this page takes the sound back (the feed is the player).
   Future<void> _cover(Widget page) async {
+    _media.close();
     await _player.pause();
     if (!mounted) return;
-    _media.close();
     setState(() => _covered = true);
     await Navigator.of(
       context,
@@ -739,16 +740,14 @@ class _FeedPagerState extends State<_FeedPager> {
     if (!widget.active || _items.isEmpty) return;
     final item = _items[_index.clamp(0, _items.length - 1)];
     final audio = item.audio;
-    if (audio == null) {
-      widget.player.stop();
-    } else {
-      widget.player.play(audio);
-    }
-    _syncMedia();
+    _syncMedia(
+      start: () =>
+          audio == null ? widget.player.stop() : widget.player.play(audio),
+    );
   }
 
   /// Tells the system media controls which item is current.
-  void _syncMedia() {
+  void _syncMedia({VoidCallback? start}) {
     if (!widget.active) return;
     if (_items.isEmpty) {
       widget.media.unlink();
@@ -760,6 +759,7 @@ class _FeedPagerState extends State<_FeedPager> {
       badge: context.l10n.watchFeedBadge,
       onPrevious: cur > 0 ? () => _step(-1) : null,
       onNext: cur + 1 < _items.length ? () => _step(1) : null,
+      start: start,
     );
   }
 

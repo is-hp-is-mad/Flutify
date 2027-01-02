@@ -98,8 +98,13 @@ void main() {
 
   void showClip(int i, {VoidCallback? previous, VoidCallback? next}) {
     final item = _item(i);
-    player.play(item.audio!);
-    feed.show(item, badge: '发现流', onPrevious: previous, onNext: next);
+    feed.show(
+      item,
+      badge: '发现流',
+      onPrevious: previous,
+      onNext: next,
+      start: () => player.play(item.audio!),
+    );
   }
 
   test('卡片显示当前这条，离开后回到原来的歌和它的进度', () async {
@@ -119,8 +124,15 @@ void main() {
     expect(card.playback.canNext, isTrue);
     expect(card.playback.position, Duration.zero);
 
+    final pushed = card.playbacks.length;
+    player.position.value = const Duration(seconds: 1);
     showClip(2, previous: () {});
     expect(card.track!.title, 'Clip 2');
+    expect(
+      card.playbacks.skip(pushed).where((p) => !p.playing),
+      isEmpty,
+      reason: '换条时不能先报一次暂停',
+    );
     expect(card.playback.canPrevious, isTrue);
     expect(card.playback.canNext, isFalse);
 

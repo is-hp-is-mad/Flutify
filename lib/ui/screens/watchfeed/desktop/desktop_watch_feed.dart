@@ -185,6 +185,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
         state == AppLifecycleState.resumed ||
         state == AppLifecycleState.inactive;
     if (!foreground) {
+      _media.foreground = false;
       _wasPlayingBeforeHide =
           _wasPlayingBeforeHide || _player.isPlaying || _player.isLoading;
       _player.pause();
@@ -229,16 +230,13 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     final playback = _playback;
     if (playback != null && playback.isPlaybackActive) playback.pause();
     final audio = _items[_index].audio;
-    if (audio == null) {
-      _player.stop();
-    } else {
-      _player.play(audio);
-    }
-    _syncMedia();
+    _syncMedia(
+      start: () => audio == null ? _player.stop() : _player.play(audio),
+    );
   }
 
   /// Tells the system media controls which item is current.
-  void _syncMedia() {
+  void _syncMedia({VoidCallback? start}) {
     if (_items.isEmpty) return;
     _media.show(
       _items[_index],
@@ -246,6 +244,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
       fallbackTitle: widget.title,
       onPrevious: _index > 0 ? () => _move(-1) : null,
       onNext: _index + 1 < _items.length ? () => _move(1) : null,
+      start: start,
     );
   }
 
