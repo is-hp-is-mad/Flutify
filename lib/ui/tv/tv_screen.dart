@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-
 /// Measures of the TV interface, in logical pixels of a screen 960 wide and
 /// 540 high, which every TV is laid out as (see `UiScale`).
 abstract final class TvMetrics {
