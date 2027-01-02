@@ -381,7 +381,11 @@ void main() {
 
   group('系统媒体卡片', () {
     Future<
-      ({FakePreviewPlayer player, RecordingMediaControls card, _MainPlayback playback})
+      ({
+        FakePreviewPlayer player,
+        RecordingMediaControls card,
+        _MainPlayback playback,
+      })
     >
     pumpWithCard(WidgetTester tester) async {
       final env = await pump(tester);

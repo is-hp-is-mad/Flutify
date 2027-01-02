@@ -120,10 +120,7 @@ void main() {
       RecordingMediaControls card,
     })
   >
-  pump(
-    WidgetTester tester, {
-    bool mixed = false,
-  }) async {
+  pump(WidgetTester tester, {bool mixed = false}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 900);
     addTearDown(tester.view.reset);

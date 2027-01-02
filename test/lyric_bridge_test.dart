@@ -138,30 +138,36 @@ void main() {
     created = null;
   });
 
-  test('a discovery feed clip goes to the car as it is, without lyrics', () async {
-    await setUpControls();
-    configure();
-    bridge.devicesController.add([_car]);
-    await controls().setTrack(_clip);
-    await controls().setPlayback(_playing(const Duration(seconds: 2)));
-    await pumpEventQueue();
-    expect(inner.tracks.last, same(_clip));
-  });
-
-  for (final keeps in [false, true]) {
-    test('live lyrics ${keeps ? 'keep the song' : 'go away'} during a clip', () async {
-      await setUpControls(live: LiveLyricsStatus.ready);
-      bridge.keepsLiveLyrics = keeps;
-      configure(mode: BluetoothLyricsMode.off, live: true);
-      await controls().setTrack(_track);
+  test(
+    'a discovery feed clip goes to the car as it is, without lyrics',
+    () async {
+      await setUpControls();
+      configure();
+      bridge.devicesController.add([_car]);
+      await controls().setTrack(_clip);
       await controls().setPlayback(_playing(const Duration(seconds: 2)));
       await pumpEventQueue();
-      expect(bridge.lives.last?.trackId, _track.id);
-      await controls().setTrack(_clip);
-      await controls().setPlayback(_playing(Duration.zero));
-      await pumpEventQueue();
-      expect(bridge.lives.last?.trackId, keeps ? _track.id : null);
-    });
+      expect(inner.tracks.last, same(_clip));
+    },
+  );
+
+  for (final keeps in [false, true]) {
+    test(
+      'live lyrics ${keeps ? 'keep the song' : 'go away'} during a clip',
+      () async {
+        await setUpControls(live: LiveLyricsStatus.ready);
+        bridge.keepsLiveLyrics = keeps;
+        configure(mode: BluetoothLyricsMode.off, live: true);
+        await controls().setTrack(_track);
+        await controls().setPlayback(_playing(const Duration(seconds: 2)));
+        await pumpEventQueue();
+        expect(bridge.lives.last?.trackId, _track.id);
+        await controls().setTrack(_clip);
+        await controls().setPlayback(_playing(Duration.zero));
+        await pumpEventQueue();
+        expect(bridge.lives.last?.trackId, keeps ? _track.id : null);
+      },
+    );
   }
 
   test(
