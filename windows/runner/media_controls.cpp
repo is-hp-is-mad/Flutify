@@ -203,15 +203,16 @@ struct MediaControls::Impl {
     smtc.PlaybackStatus(playing ? MediaPlaybackStatus::Playing : MediaPlaybackStatus::Paused);
     smtc.IsNextEnabled(GetBool(args, "canNext"));
     smtc.IsPreviousEnabled(GetBool(args, "canPrevious"));
-    if (duration_ms > 0) {
-      SystemMediaTransportControlsTimelineProperties timeline;
-      timeline.StartTime(Millis(0));
-      timeline.MinSeekTime(Millis(0));
-      timeline.EndTime(Millis(duration_ms));
-      timeline.MaxSeekTime(Millis(duration_ms));
-      timeline.Position(Millis(std::min(GetInt(args, "positionMs"), duration_ms)));
-      smtc.UpdateTimelineProperties(timeline);
-    }
+    // While the length is unknown an empty timeline replaces the previous
+    // track's, or its progress would stay on the card
+    const int64_t length = std::max<int64_t>(duration_ms, 0);
+    SystemMediaTransportControlsTimelineProperties timeline;
+    timeline.StartTime(Millis(0));
+    timeline.MinSeekTime(Millis(0));
+    timeline.EndTime(Millis(length));
+    timeline.MaxSeekTime(Millis(length));
+    timeline.Position(Millis(std::min(GetInt(args, "positionMs"), length)));
+    smtc.UpdateTimelineProperties(timeline);
   }
 };
 

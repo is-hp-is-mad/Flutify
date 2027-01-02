@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
-import '../../models/watch_feed.dart';
 import '../lyrics/lyrics_language.dart';
 import '../media_controls/system_media_controls.dart';
 import '../network/http2_client.dart';
@@ -32,6 +31,8 @@ import 'taskbar_lyrics_channel.dart';
 ///   word timeline, pushes the word timeline too so native draws the word
 ///   sweep; otherwise strips it and pushes lines only;
 /// - Downloads cover bytes for native to decode (only the latest is kept);
+/// - During a discovery feed clip ([MediaTrackInfo.preview]) the window stays on
+///   the control bar without lyrics, and the middle button mutes and unmutes;
 /// - While disabled, pushes no track data to native; when enabled, pushes the
 ///   current state.
 /// "Open Flutify" and "Close taskbar lyrics" are handled by the UI layer
@@ -97,17 +98,6 @@ class TaskbarLyricsControls implements SystemMediaControls {
   int _retries = 0;
   Timer? _retryTimer;
 
-  ({
-    String title,
-    String subtitle,
-    String artUrl,
-    bool muted,
-    void Function()? onPrevious,
-    void Function()? onToggleMute,
-    void Function()? onNext,
-  })?
-  _watchFeedOverride;
-
   TaskbarLyricsControls(
     this._platform, {
     http.Client? client,
@@ -135,16 +125,13 @@ class TaskbarLyricsControls implements SystemMediaControls {
     final karaokeChanged = _karaoke != karaoke;
     _locale = locale;
     _karaoke = karaoke;
-    if ((languageChanged || karaokeChanged) &&
-        _enabled &&
-        _watchFeedOverride == null &&
-        _lastLines != null) {
+    if ((languageChanged || karaokeChanged) && _enabled && _lastLines != null) {
       unawaited(_platform.setLyrics(_linesForPlatform(_lastLines!)));
     }
     if (bilingual != _bilingual) {
       _bilingual = bilingual;
       final track = _track;
-      if (_enabled && _watchFeedOverride == null && track != null) {
+      if (_enabled && track != null) {
         if (bilingual) {
           // Turned on: lyrics fetched while it was off were never checked for
           // a NetEase translation. SpotifyProvider already invalidates the
@@ -191,8 +178,16 @@ class TaskbarLyricsControls implements SystemMediaControls {
 
   @override
   Future<void> setTrack(MediaTrackInfo? track) async {
+    final previous = _track;
     _track = track;
-    if (_watchFeedOverride != null) return;
+    // A clip's length becomes known a moment later, and the taskbar doesn't
+    // show it
+    if (track != null &&
+        previous != null &&
+        track.preview &&
+        previous.id == track.id) {
+      return;
+    }
     _generation++;
     _resetLyricsState();
     if (_enabled) await _pushTrack();
@@ -202,102 +197,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
   Future<void> setPlayback(MediaPlaybackInfo info) async {
     _playback = info;
     _playbackAt = DateTime.now();
-    if (_watchFeedOverride != null) return;
-    if (_enabled) {
-      final activelyPlaying = info.playing && !info.buffering;
-      await _platform.setPlayback(
-        playing: activelyPlaying,
-        position: info.position,
-      );
-    }
-  }
-
-  /// Overrides taskbar lyrics during a discovery feed preview: shows the
-  /// current feed track with its source label, clears the lyrics so the
-  /// window stays on the control bar, and swaps the middle button for
-  /// mute/unmute.
-  void setWatchFeedOverride({
-    required String title,
-    required String subtitle,
-    required String artUrl,
-    required bool muted,
-    void Function()? onPrevious,
-    void Function()? onToggleMute,
-    void Function()? onNext,
-  }) {
-    final prev = _watchFeedOverride;
-    final trackChanged =
-        prev == null ||
-        prev.title != title ||
-        prev.subtitle != subtitle ||
-        prev.artUrl != artUrl;
-    _watchFeedOverride = (
-      title: title,
-      subtitle: subtitle,
-      artUrl: artUrl,
-      muted: muted,
-      onPrevious: onPrevious,
-      onToggleMute: onToggleMute,
-      onNext: onNext,
-    );
-    if (!_enabled) return;
-    if (trackChanged) {
-      _generation++;
-      _resetLyricsState();
-      unawaited(_pushWatchFeedOverride());
-    } else if (prev.muted != muted) {
-      unawaited(
-        _platform.setPlayback(
-          playing: true,
-          position: Duration.zero,
-          muteButton: true,
-          muted: muted,
-        ),
-      );
-    }
-  }
-
-  /// Extracts the title, source-labeled subtitle, and cover from a
-  /// [WatchFeedItem] and overrides the taskbar lyrics with them.
-  void setWatchFeedItem(
-    WatchFeedItem item, {
-    required String badge,
-    required bool muted,
-    String fallbackTitle = '',
-    void Function()? onPrevious,
-    void Function()? onToggleMute,
-    void Function()? onNext,
-  }) {
-    final track = item.playableTrack;
-    final title = item.entityRow?.title.isNotEmpty == true
-        ? item.entityRow!.title
-        : (track?.name.isNotEmpty == true ? track!.name : fallbackTitle);
-    final artist = track != null && track.artists.isNotEmpty
-        ? track.artists.map((a) => a.name).where((n) => n.isNotEmpty).join(', ')
-        : (item.creator?.name ?? '');
-    final subtitle = artist.isNotEmpty ? '$badge · $artist' : badge;
-    final artUrl = item.entityRow?.imageUrl.isNotEmpty == true
-        ? item.entityRow!.imageUrl
-        : item.visual.imageUrl;
-    setWatchFeedOverride(
-      title: title,
-      subtitle: subtitle,
-      artUrl: artUrl,
-      muted: muted,
-      onPrevious: onPrevious,
-      onToggleMute: onToggleMute,
-      onNext: onNext,
-    );
-  }
-
-  /// On leaving the discovery feed preview, restores the track, cover,
-  /// lyrics, and playback state of the main playback in the background.
-  void clearWatchFeedOverride() {
-    if (_watchFeedOverride == null) return;
-    _watchFeedOverride = null;
-    _generation++;
-    _resetLyricsState();
-    if (_enabled) unawaited(_pushAll());
+    if (_enabled) await _pushPlayback();
   }
 
   @override
@@ -315,42 +215,33 @@ class TaskbarLyricsControls implements SystemMediaControls {
   Future<void> _pushAll() async {
     final style = _style;
     if (style != null) await _platform.setStyle(style);
-    if (_watchFeedOverride != null) {
-      await _pushWatchFeedOverride();
-      return;
-    }
     await _pushTrack();
-    final playback = _playback;
-    if (playback != null) {
-      // Some time has passed since the last push when enabling: if audio is
-      // playing, advance the progress by the elapsed time.
-      final activelyPlaying = playback.playing && !playback.buffering;
-      final elapsed = activelyPlaying
-          ? DateTime.now().difference(_playbackAt)
-          : Duration.zero;
-      await _platform.setPlayback(
-        playing: activelyPlaying,
-        position: playback.position + elapsed,
-      );
-    }
+    // Some time has passed since the last update when enabling: if audio is
+    // playing, advance the progress by the elapsed time.
+    await _pushPlayback(elapsed: DateTime.now().difference(_playbackAt));
   }
 
-  Future<void> _pushWatchFeedOverride() async {
-    final override = _watchFeedOverride;
-    if (override == null) return;
-    final generation = _generation;
-    await _platform.setTrack((
-      title: override.title,
-      artist: override.subtitle,
-    ));
-    await _platform.setLyrics(null);
+  Future<void> _pushPlayback({Duration elapsed = Duration.zero}) async {
+    final playback = _playback;
+    if (playback == null) return;
+    final muted = playback.muted;
+    if (muted != null) {
+      // A discovery feed clip: the middle button mutes it
+      await _platform.setPlayback(
+        playing: true,
+        position: Duration.zero,
+        muteButton: true,
+        muted: muted,
+      );
+      return;
+    }
+    final activelyPlaying = playback.playing && !playback.buffering;
     await _platform.setPlayback(
-      playing: true,
-      position: Duration.zero,
-      muteButton: true,
-      muted: override.muted,
+      playing: activelyPlaying,
+      position: activelyPlaying
+          ? playback.position + elapsed
+          : playback.position,
     );
-    await _pushArtUrl(override.artUrl, generation);
   }
 
   Future<void> _pushTrack() async {
@@ -404,7 +295,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
     bool reload = false,
   }) async {
     final loader = reload ? lyricsReloader : lyricsLoader;
-    if (loader == null) return;
+    if (loader == null || track.preview) return;
     SpotifyLyrics lyrics;
     try {
       lyrics = await loader(_query(track));
@@ -476,12 +367,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
   /// (when the content is unchanged, [_pushLyrics] skips the duplicate send).
   void lyricsCached(String trackId) {
     final track = _track;
-    if (!_enabled ||
-        _watchFeedOverride != null ||
-        track == null ||
-        track.id != trackId) {
-      return;
-    }
+    if (!_enabled || track == null || track.id != trackId) return;
     unawaited(_pushLyrics(track, _generation));
   }
 
@@ -497,40 +383,26 @@ class TaskbarLyricsControls implements SystemMediaControls {
   /// the current track's lyrics.
   void lyricsSourceReady() {
     final track = _track;
-    if (_enabled && _watchFeedOverride == null && track != null) {
+    if (_enabled && track != null) {
       unawaited(_pushLyrics(track, _generation));
     }
   }
 
   void _onPlatformEvent(TaskbarLyricsEvent event) {
-    final override = _watchFeedOverride;
     switch (event) {
       case TaskbarLyricsEvent.previous:
-        if (override != null) {
-          override.onPrevious?.call();
-        } else {
-          _events.add(const MediaButtonEvent(MediaButton.previous));
-        }
+        _events.add(const MediaButtonEvent(MediaButton.previous));
       case TaskbarLyricsEvent.toggle:
-        if (override != null) {
-          override.onToggleMute?.call();
-        } else {
-          _events.add(const MediaButtonEvent(MediaButton.toggle));
-        }
+        _events.add(const MediaButtonEvent(MediaButton.toggle));
       case TaskbarLyricsEvent.next:
-        if (override != null) {
-          override.onNext?.call();
-        } else {
-          _events.add(const MediaButtonEvent(MediaButton.next));
-        }
+        _events.add(const MediaButtonEvent(MediaButton.next));
       case TaskbarLyricsEvent.open:
         onOpen?.call();
       case TaskbarLyricsEvent.disable:
         onDisable?.call();
       case TaskbarLyricsEvent.refetch:
-        if (override != null) return;
         final track = _track;
-        if (track != null) {
+        if (track != null && !track.preview) {
           _resetLyricsState();
           unawaited(
             _platform

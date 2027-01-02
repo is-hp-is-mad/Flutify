@@ -14,11 +14,9 @@ import '../../../models/watch_feed.dart';
 import '../../../providers/appearance_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../providers/preferences_provider.dart';
-import '../../../services/media_controls/media_controls_sync.dart';
-import '../../../services/media_controls/system_media_controls.dart';
 import '../../../services/spotify_api_service.dart';
-import '../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../../services/watchfeed/preview_player.dart';
+import '../../../services/watchfeed/watch_feed_media_source.dart';
 import '../../../theme/hyper_back_chevron.dart';
 import '../../../theme/md3e_theme.dart';
 import '../../../theme/system_bars.dart';
@@ -68,6 +66,7 @@ class WatchFeedScreen extends StatefulWidget {
 class _WatchFeedScreenState extends State<WatchFeedScreen> {
   late final WatchFeedPreviewPlayer _player =
       widget.player ?? WatchFeedPreviewPlayer();
+  late final WatchFeedMediaSource _media = WatchFeedMediaSource(_player);
   final PageController _horizontal = PageController();
   late final AppLifecycleListener _lifecycle;
 
@@ -99,7 +98,6 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   String _associatedHint = '';
   bool _showAssociatedHint = false;
   Timer? _associatedHintTimer;
-  TaskbarLyricsControls? _taskbarLyrics;
 
   @override
   void initState() {
@@ -107,7 +105,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     _feedUris = [widget.feedUri];
     _titles = [if (widget.title.isNotEmpty) widget.title];
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
-    _taskbarLyrics = context.read<TaskbarLyricsControls?>();
+    _media.open();
     // The overall gain applies to previews as well.
     final playback = context.read<PlaybackProvider?>();
     if (playback != null) _player.setBaseVolume(playback.volumeGainFactor);
@@ -118,7 +116,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
 
   @override
   void dispose() {
-    _taskbarLyrics?.clearWatchFeedOverride();
+    _media.dispose();
     // Withdraw the "hide bottom navigation" request; do it in a microtask to
     // avoid notifying the shell to rebuild while the tree is being unmounted.
     final chrome = ShellChrome.instance;
@@ -146,14 +144,25 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
         state == AppLifecycleState.inactive;
     if (foreground == _foreground) return;
     if (!foreground) {
+      _media.foreground = false;
       _resumeOnForeground = _player.isPlaying || _player.isLoading;
       _player.pause();
     } else if (_resumeOnForeground && !_covered) {
       _resumeOnForeground = false;
-      _player.resume();
+      if (_mainPlaying) {
+        // Started from the lock screen or a widget in the meantime: same as
+        // coming back from a page on top
+        _yieldedToMain = true;
+      } else {
+        _player.resume();
+      }
     }
+    _media.foreground = foreground;
     setState(() => _foreground = foreground);
   }
+
+  bool get _mainPlaying =>
+      context.read<PlaybackProvider?>()?.isPlaybackActive ?? false;
 
   void _pauseMainPlayback() {
     if (!mounted) return;
@@ -222,16 +231,16 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   ///   the next track in the feed;
   /// - Otherwise this page takes the sound back (the feed is the player).
   Future<void> _cover(Widget page) async {
+    _media.close();
     await _player.pause();
-    _taskbarLyrics?.clearWatchFeedOverride();
     if (!mounted) return;
     setState(() => _covered = true);
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
     if (!mounted) return;
-    final mainPlaying =
-        context.read<PlaybackProvider?>()?.isPlaybackActive ?? false;
+    final mainPlaying = _mainPlaying;
+    _media.open();
     setState(() {
       _covered = false;
       _yieldedToMain = mainPlaying;
@@ -358,6 +367,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                           autoplay: !_yieldedToMain,
                           foreground: _foreground,
                           player: _player,
+                          media: _media,
                           onFirstPage: i == 0 ? _onMainFeedLoaded : null,
                           onItemActivated: _onItemActivated,
                           onOpenHashtag: _openHashtag,
@@ -612,6 +622,7 @@ class _FeedPager extends StatefulWidget {
     this.autoplay = true,
     required this.foreground,
     required this.player,
+    required this.media,
     required this.onItemActivated,
     required this.onOpenHashtag,
     required this.onPlayFull,
@@ -632,6 +643,7 @@ class _FeedPager extends StatefulWidget {
   /// background (the WebView doesn't decode in the background).
   final bool foreground;
   final WatchFeedPreviewPlayer player;
+  final WatchFeedMediaSource media;
   final ValueChanged<WatchFeedPage>? onFirstPage;
   final VoidCallback onItemActivated;
   final ValueChanged<WatchFeedHashtag> onOpenHashtag;
@@ -658,23 +670,15 @@ class _FeedPagerState extends State<_FeedPager> {
 
   /// Mouse wheel cooldown (by event timestamp).
   Duration? _lastWheel;
-  TaskbarLyricsControls? _taskbarLyrics;
 
   @override
   void initState() {
     super.initState();
-    _taskbarLyrics = context.read<TaskbarLyricsControls?>();
-    widget.player.addListener(_syncTaskbarLyrics);
-    if (widget.active) {
-      MediaControlsSync.setWatchFeedHandler(this, _onMediaControlEvent);
-    }
     _loadMore();
   }
 
   @override
   void dispose() {
-    MediaControlsSync.setWatchFeedHandler(this, null);
-    widget.player.removeListener(_syncTaskbarLyrics);
     _controller.dispose();
     super.dispose();
   }
@@ -682,17 +686,14 @@ class _FeedPagerState extends State<_FeedPager> {
   @override
   void didUpdateWidget(covariant _FeedPager oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) {
-      MediaControlsSync.setWatchFeedHandler(this, _onMediaControlEvent);
-    } else if (!widget.active && oldWidget.active) {
-      MediaControlsSync.setWatchFeedHandler(this, null);
-    }
     // Became the current horizontal page: start playback after the first frame
     // (didUpdateWidget runs during build, and the player notifies
     // synchronously).
-    if (widget.active && !oldWidget.active && widget.autoplay) {
+    if (widget.active && !oldWidget.active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _playCurrent();
+        if (!mounted) return;
+        if (widget.autoplay) _playCurrent();
+        _syncMedia();
       });
     }
   }
@@ -722,6 +723,7 @@ class _FeedPagerState extends State<_FeedPager> {
         widget.onFirstPage?.call(page);
         if (widget.autoplay) _playCurrent();
       }
+      _syncMedia();
     } catch (e) {
       debugPrint('[watch-feed] 加载失败：$e');
       if (!mounted) return;
@@ -738,25 +740,26 @@ class _FeedPagerState extends State<_FeedPager> {
     if (!widget.active || _items.isEmpty) return;
     final item = _items[_index.clamp(0, _items.length - 1)];
     final audio = item.audio;
-    if (audio == null) {
-      widget.player.stop();
-    } else {
-      widget.player.play(audio);
-    }
-    _syncTaskbarLyrics();
+    _syncMedia(
+      start: () =>
+          audio == null ? widget.player.stop() : widget.player.play(audio),
+    );
   }
 
-  void _syncTaskbarLyrics() {
-    final taskbar = _taskbarLyrics;
-    if (taskbar == null || !mounted || !widget.active || _items.isEmpty) return;
+  /// Tells the system media controls which item is current.
+  void _syncMedia({VoidCallback? start}) {
+    if (!widget.active) return;
+    if (_items.isEmpty) {
+      widget.media.unlink();
+      return;
+    }
     final cur = _index.clamp(0, _items.length - 1);
-    taskbar.setWatchFeedItem(
+    widget.media.show(
       _items[cur],
       badge: context.l10n.watchFeedBadge,
-      muted: widget.player.muted,
       onPrevious: cur > 0 ? () => _step(-1) : null,
-      onToggleMute: () => widget.player.setMuted(!widget.player.muted),
       onNext: cur + 1 < _items.length ? () => _step(1) : null,
+      start: start,
     );
   }
 
@@ -791,15 +794,6 @@ class _FeedPagerState extends State<_FeedPager> {
       curve: Curves.easeOutCubic,
     );
   }
-
-  bool _onMediaControlEvent(MediaControlEvent event) =>
-      handleWatchFeedMediaButton(
-        event,
-        onPrevious: () => _step(-1),
-        onNext: () => _step(1),
-        isMuted: () => widget.player.muted,
-        setMuted: widget.player.setMuted,
-      );
 
   KeyEventResult _onKey(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {

@@ -779,7 +779,7 @@ abstract class AppLocalizations {
   /// **'发现新内容'**
   String get watchFeedDiscoverTitle;
 
-  /// 发现流试听期间在任务栏歌词控制条上标注的来源标签
+  /// 发现流试听期间在系统媒体卡片和任务栏歌词上标注的来源标签
   ///
   /// In zh, this message translates to:
   /// **'发现流'**

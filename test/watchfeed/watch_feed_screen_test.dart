@@ -6,6 +6,8 @@ import 'package:flutify_app/models/watch_feed.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
+import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
+import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/services/watchfeed/preview_player.dart';
@@ -20,6 +22,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
+import '../support/recording_media_controls.dart';
 import 'support/dart_watch_feed_parser.dart';
 import 'watch_feed_fixtures.dart';
 
@@ -71,8 +74,13 @@ class FakePreviewPlayer extends ChangeNotifier
   @override
   Future<void> toggle() => _playing ? pause() : resume();
 
+  final List<Duration> seeks = [];
+
   @override
-  Future<void> seek(Duration to) async {}
+  Future<void> seek(Duration to) async {
+    seeks.add(to);
+    position.value = to;
+  }
 
   double baseVolume = 1;
 
@@ -108,6 +116,12 @@ class _MainPlayback extends PlaybackProvider {
   @override
   Future<void> pause() async {
     playing = false;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> togglePlayPause() async {
+    playing = !playing;
     notifyListeners();
   }
 }
@@ -363,5 +377,105 @@ void main() {
     expect(env.playback.playing, isFalse, reason: '翻到下一首后 feed 接管');
     expect(env.player.isPlaying, isTrue);
     expect(env.player.played.last, 'https://p.scdn.co/mp3-preview/pt2');
+  });
+
+  group('系统媒体卡片', () {
+    Future<
+      ({
+        FakePreviewPlayer player,
+        RecordingMediaControls card,
+        _MainPlayback playback,
+      })
+    >
+    pumpWithCard(WidgetTester tester) async {
+      final env = await pump(tester);
+      final card = RecordingMediaControls();
+      final sync = MediaControlsSync(env.playback, card);
+      addTearDown(sync.dispose);
+      await settle(tester);
+      return (player: env.player, card: card, playback: env.playback);
+    }
+
+    testWidgets('跟着滑动换内容，系统的切歌键翻条目', (tester) async {
+      final env = await pumpWithCard(tester);
+      expect(env.card.track?.title, 'First');
+      expect(env.card.track?.artist, 'Discovery');
+      expect(env.card.playback.canPrevious, isFalse);
+      expect(env.card.playback.canNext, isTrue);
+
+      env.card.press(MediaButton.next);
+      await settle(tester);
+      expect(find.text('Second'), findsOneWidget);
+      expect(env.card.track?.title, 'Second');
+      expect(env.card.playback.canPrevious, isTrue);
+      expect(env.card.playback.canNext, isFalse);
+
+      // The related feed beside it
+      await tester.fling(
+        find.byType(PageView).first,
+        const Offset(-400, 0),
+        2000,
+      );
+      await settle(tester);
+      expect(env.card.track?.title, 'Side');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(env.card.track, isNull, reason: '没有别的歌');
+    });
+
+    testWidgets('#标签的 feed 接手卡片，返回后还给上一层', (tester) async {
+      final env = await pumpWithCard(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('watch-feed-hashtag-h3')).first,
+      );
+      await settle(tester);
+      expect(env.card.track?.title, 'Nested');
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.text('Nested'), findsNothing);
+      expect(env.card.track?.title, 'First');
+      expect(env.card.playback.playing, isTrue);
+    });
+
+    testWidgets('盖上专辑页时交还，回来再接手', (tester) async {
+      final env = await pumpWithCard(tester);
+      await tester.tap(find.byKey(const Key('watch-feed-entity-row')).first);
+      await settle(tester);
+      expect(env.card.track, isNull);
+      env.card.press(MediaButton.next);
+      await settle(tester);
+      expect(env.player.played, hasLength(1));
+
+      await tester.pageBack();
+      await settle(tester);
+      expect(env.card.track?.title, 'First');
+    });
+
+    testWidgets('在后台从系统开始放歌，回来时试听不插进来', (tester) async {
+      final env = await pumpWithCard(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(env.card.track?.title, 'First', reason: '拉下通知栏不算后台');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(env.card.track, isNull);
+      env.card.press(MediaButton.play);
+      await tester.pump();
+      expect(env.playback.playing, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(env.playback.playing, isTrue);
+      expect(env.player.isPlaying, isFalse);
+
+      await tester.fling(find.text('First'), const Offset(0, -500), 2000);
+      await settle(tester);
+      expect(env.playback.playing, isFalse);
+      expect(env.card.track?.title, 'Second');
+    });
   });
 }

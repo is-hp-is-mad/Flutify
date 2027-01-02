@@ -196,6 +196,22 @@ void main() {
       await pumpEventQueue();
       expect(platform.lyrics, hasLength(1));
 
+      // A discovery feed clip in between has none
+      await features.setTrack(
+        const MediaTrackInfo(
+          id: 'watch-feed:1',
+          title: 'Clip',
+          artist: 'Artist',
+          album: '',
+          artUrl: '',
+          duration: Duration(seconds: 30),
+          preview: true,
+        ),
+      );
+      await features.setTrack(_track('a'));
+      await pumpEventQueue();
+      expect(platform.lyrics, hasLength(1));
+
       text = 'two';
       features.lyricsCached('a');
       await pumpEventQueue();

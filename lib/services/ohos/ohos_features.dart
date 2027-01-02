@@ -283,6 +283,9 @@ class OhosFeatures extends ChangeNotifier implements SystemMediaControls {
 
   @override
   Future<void> setTrack(MediaTrackInfo? track) async {
+    // A discovery feed clip has no lyrics; the queue's song comes back after
+    // it
+    if (track != null && track.preview) return;
     // The same song again (its length became known, for example): the native
     // side keeps the lyrics by track id.
     final same = track != null && track.id == _track?.id;

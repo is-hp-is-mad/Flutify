@@ -162,6 +162,7 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
   原生在该区域对 `WM_NCHITTEST` 返回 `HTMAXBUTTON`，鼠标悬停时弹出系统分屏布局；悬停 / 按下 / 点击由原生转回 Dart。
 * **系统媒体控制**（`services/media_controls/`）：Windows 为自写 C++/WinRT SMTC（`windows/runner/media_controls.cpp`）——
   任务栏 / 锁屏 / 音量浮层媒体卡片、键盘媒体键、拖动进度；Android / iOS 用 audio_service（通知栏、锁屏、耳机线控），Linux 用 D-Bus 的 MPRIS。
+  内容来自本机、Connect 的设备或发现流当前这条（见 [发现流](DISCOVERY_FEED.md#系统媒体控制各平台手机版和桌面版相同)）。
   runner 编译带 `/utf-8`，避免中文注释在 GBK 代码页下报 C4819。
 * **≥ 800px 桌面三栏**（`ui/shell/desktop/`）：顶栏与标题栏合一（高 56，空白处拖动 / 双击最大化，右侧为窗口按钮留位）+ 后退前进、主页、居中搜索、头像（统一 40px 高）；
   macOS 原生交通灯由 `TrafficLightAligner.swift` 与 40px 控件中线对齐，同时扩展标题栏容器以保留完整点击区域；窗口缩放 / 退出全屏后在 AppKit 布局完成后重新对齐，全屏期间保留系统布局，宽窄布局切换不跳动。原生点击与缩放回归由 `tool/test_macos_titlebar.swift` 在 macOS CI 验证；

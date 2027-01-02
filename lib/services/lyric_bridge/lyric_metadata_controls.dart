@@ -290,6 +290,7 @@ class LyricMetadataControls implements SystemMediaControls {
     final track = _track;
     final loader = lyricsLoader;
     if (track == null ||
+        track.preview ||
         loader == null ||
         !_needsLyrics ||
         (!force && _lines != null)) {
@@ -431,6 +432,9 @@ class LyricMetadataControls implements SystemMediaControls {
   /// Live lyrics stay up for the whole song and over to the next one, so the
   /// chip doesn't come and go. A pause or a song without synced lyrics removes
   /// them, except where [LyricBridgePlatform.keepsLiveLyrics] says otherwise.
+  /// There they also stay with the queue's song during a discovery feed clip:
+  /// clips only play while the app is open, where nobody sees them, and the
+  /// system may refuse to change them back once it isn't.
   Future<void> _pushLive(
     MediaTrackInfo? track,
     LyricLine? line, {
@@ -439,6 +443,7 @@ class LyricMetadataControls implements SystemMediaControls {
     final lines = _lines;
     LiveLyrics? next;
     final keep = _platform.keepsLiveLyrics;
+    if (keep && (track?.preview ?? false)) return;
     final has = keep || lines != null || (_loading && _sentLive != null);
     if (_liveActive && (playing || keep) && track != null && has) {
       final position = _position;
