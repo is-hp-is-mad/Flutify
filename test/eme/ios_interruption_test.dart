@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutify_app/core/utils/local_device_name.dart';
@@ -123,5 +124,22 @@ void main() {
       '小明的 iPhone',
     );
     expect(iosDeviceName(name: 'iPad', modelName: 'Unknown device'), 'iPad');
+  });
+
+  // The song plays in WebKit's process. A player of the app's own, even a muted
+  // one for a moving cover, has an audio session that can stop it.
+  test('iOS 原生代码不为动态画面另开播放器', () {
+    final sources = Directory('ios/Runner')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.swift'));
+    expect(sources, isNotEmpty);
+    for (final file in sources) {
+      expect(
+        RegExp(r'AV(Queue)?Player\(').hasMatch(file.readAsStringSync()),
+        isFalse,
+        reason: file.path,
+      );
+    }
   });
 }

@@ -105,8 +105,10 @@ class MediaControlsSync {
     widget?.onButton = (button) => _onEvent(MediaButtonEvent(button));
     playback.addListener(_sync);
     playback.positionNotifier.addListener(_onPosition);
-    _events = controls.events.listen(_onEvent);
-    _webEvents = webMediaEvents?.listen(_onEvent);
+    _events = controls.events.listen((event) => _onSystemEvent(event, 'app'));
+    _webEvents = webMediaEvents?.listen(
+      (event) => _onSystemEvent(event, 'page'),
+    );
     _sync();
     // The last session was already restored synchronously in the
     // PlaybackProvider constructor; still no track means there's no session,
@@ -297,6 +299,18 @@ class MediaControlsSync {
         artUrl: track.coverUrl,
         duration: duration ?? Duration(milliseconds: track.durationMs),
       );
+
+  /// Logs who asked for a pause: on iOS both the app and its player page
+  /// receive the system's buttons, and a pause that nobody pressed has to be
+  /// traceable in a diagnostic log.
+  void _onSystemEvent(MediaControlEvent event, String source) {
+    if (event case MediaButtonEvent(
+      :final button,
+    ) when button == MediaButton.pause || button == MediaButton.stop) {
+      debugPrint('[media] 系统要求 ${button.name}（经 $source）');
+    }
+    _onEvent(event);
+  }
 
   void _onEvent(MediaControlEvent event) {
     final endsSession =

@@ -71,6 +71,9 @@ final class PlaybackInterruption {
       withName: "Flutify track transition", expirationHandler: finish
     )
     DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: finish)
+    // In the foreground the song that is still playing in WebKit's process has
+    // an audio session of its own, which this one could interrupt.
+    guard UIApplication.shared.applicationState == .background else { return }
     do {
       try AVAudioSession.sharedInstance().setActive(true)
     } catch {
